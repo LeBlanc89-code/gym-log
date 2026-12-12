@@ -109,16 +109,23 @@ function vPlan(){
  });
  return h+'<button class="wide" data-addday>+ Trainingstag</button>';
 }
+// Epley-Schätzung; bei einer Wiederholung zählt das Gewicht selbst
+const e1rm=s=>s.w>0&&s.r>0?(s.r===1?s.w:s.w*(1+s.r/30)):0;
+const best=e=>Math.max(0,...e.sets.map(e1rm));
+const kg=v=>v.toLocaleString('de-DE',{maximumFractionDigits:1});
 function vHist(){
  if(!logs.length)return '<p>Noch kein Training gespeichert.</p>';
  const names=new Map();logs.forEach(w=>w.entries.forEach(e=>{if(!names.has(e.exId))names.set(e.exId,e.name)}));
  if(!names.has(pick))pick=names.keys().next().value;
- const pts=[];[...logs].reverse().forEach(w=>{const e=w.entries.find(e=>e.exId===pick);if(e)pts.push({t:w.date,v:Math.max(...e.sets.map(s=>s.w))})});
+ const all=[...logs].reverse().map(w=>({t:w.date,e:w.entries.find(e=>e.exId===pick)})).filter(x=>x.e);
+ const loaded=all.some(x=>best(x.e)>0),unit=loaded?' kg':' Wdh.';
+ const pts=all.map(x=>({t:x.t,v:loaded?best(x.e):Math.max(...x.e.sets.map(s=>s.r))})).filter(p=>p.v>0);
+ if(!pts.length)pts.push({t:all[0].t,v:0});
  const vs=pts.map(p=>p.v),lo=Math.min(...vs),hi=Math.max(...vs),rg=hi-lo||1;
  const xy=pts.map((p,i)=>[pts.length>1?20+i*280/(pts.length-1):160,100-(hi===lo?.5:(p.v-lo)/rg)*75]);
- let h=`<div class="card"><h2>Höchstgewicht je Training</h2><select class="wide" id="pick">${[...names].map(([id,n])=>`<option value="${esc(id)}" ${id===pick?'selected':''}>${esc(n)}</option>`).join('')}</select>
- <svg viewBox="0 0 320 120" role="img" aria-label="Verlauf des Höchstgewichts"><polyline fill="none" stroke="var(--acc)" stroke-width="3" points="${xy.join(' ')}"/>${xy.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--acc)"/>`).join('')}<text x="4" y="14" fill="var(--mut)" font-size="11">max ${hi} kg</text><text x="4" y="117" fill="var(--mut)" font-size="11">${fmt(pts[0].t)}</text><text x="316" y="117" text-anchor="end" fill="var(--mut)" font-size="11">${fmt(pts.at(-1).t)}</text></svg></div>`;
- for(const w of logs){h+=`<div class="card"><h2>${esc(w.dayName)}</h2><div class="mut">${fmt(w.date)}</div>${w.entries.map(e=>`<div><b>${esc(e.name)}</b><br><span class="mut">${e.sets.map(s=>esc(s.w)+' kg×'+esc(s.r)).join(', ')}</span></div>`).join('')}<div class="row"><button data-dellog="${esc(w.id)}">${armed===w.id?'Wirklich löschen?':'Löschen'}</button></div></div>`}
+ let h=`<div class="card"><h2>${loaded?'Geschätztes 1RM':'Beste Wiederholungen (ohne Zusatzgewicht)'}</h2><select class="wide" id="pick">${[...names].map(([id,n])=>`<option value="${esc(id)}" ${id===pick?'selected':''}>${esc(n)}</option>`).join('')}</select>
+ <svg viewBox="0 0 320 120" role="img" aria-label="Verlauf je Training"><polyline fill="none" stroke="var(--acc)" stroke-width="3" points="${xy.join(' ')}"/>${xy.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--acc)"/>`).join('')}<text x="4" y="14" fill="var(--mut)" font-size="11">max ${kg(hi)}${unit}</text><text x="4" y="117" fill="var(--mut)" font-size="11">${fmt(pts[0].t)}</text><text x="316" y="117" text-anchor="end" fill="var(--mut)" font-size="11">${fmt(pts.at(-1).t)}</text></svg><div>Zuletzt <b>${kg(pts.at(-1).v)}${unit}</b> · Bestwert <b>${kg(hi)}${unit}</b></div>${loaded?'<div class="mut">Bester Satz je Training, Formel: Gewicht × (1 + Wdh. ÷ 30). Ab etwa 10 Wdh. wird die Schätzung ungenau.</div>':''}</div>`;
+ for(const w of logs){h+=`<div class="card"><h2>${esc(w.dayName)}</h2><div class="mut">${fmt(w.date)}</div>${w.entries.map(e=>`<div><b>${esc(e.name)}</b>${best(e)?' · 1RM ≈ '+kg(best(e))+' kg':''}<br><span class="mut">${e.sets.map(s=>esc(s.w)+' kg×'+esc(s.r)).join(', ')}</span></div>`).join('')}<div class="row"><button data-dellog="${esc(w.id)}">${armed===w.id?'Wirklich löschen?':'Löschen'}</button></div></div>`}
  return h;
 }
 const failed=()=>note('Speichern hat nicht geklappt. Ist der Speicher voll oder der private Modus aktiv?');

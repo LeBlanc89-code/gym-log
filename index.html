@@ -54,7 +54,7 @@ button.quiet{border-color:transparent;background:transparent;color:var(--mut)}.n
 .set.pr input,.set.done.pr input,.set.pr button.pri{background:#f2c14e;border-color:#c8930f;color:#2b1d00;font-weight:700}
 .set.pr>span{color:#c8930f;font-weight:800;font-size:13px}.set.pr{animation:glow 1.4s ease-out;border-radius:10px}
 @keyframes glow{0%,60%{box-shadow:0 0 0 4px #f2c14e88,0 0 18px #f2c14e}100%{box-shadow:none}}
-header{display:flex;justify-content:space-between;align-items:center}nav button{padding:8px 2px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 14px}header h1{margin:0}#profbtn{display:flex;align-items:center;gap:6px;white-space:nowrap;border-radius:99px;padding:6px 14px}#avatar{font-size:22px;line-height:1}nav button{padding:8px 2px}
 .prog{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0 4px}.prog i{display:block;height:100%;background:var(--acc)}
 .card a{color:var(--acc);font-weight:600}.card .lab input,.card .lab select{width:100%}
 #prof[hidden]{display:none}
@@ -63,12 +63,12 @@ header{display:flex;justify-content:space-between;align-items:center}nav button{
 #timer[hidden]{display:none}#clock{flex:1;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
 svg{width:100%;height:auto;margin-top:8px}
 </style>
-<header><h1>Gym-Log</h1><button id="profbtn" aria-expanded="false">👤 Profil</button></header>
+<header><h1>Gym-Log</h1><button id="profbtn" aria-expanded="false"><span id="avatar" aria-hidden="true">🏋️</span>Profil</button></header>
 <div class="card" id="prof" hidden>
  <div class="row"><label class="lab">Gewicht (kg)<input id="pf-weight" inputmode="decimal"></label><label class="lab">Alter<input id="pf-age" inputmode="numeric"></label></div>
  <div class="row"><label class="lab">Größe (cm)<input id="pf-height" inputmode="numeric"></label><label class="lab">Geschlecht<select id="pf-sex"><option value="">keine Angabe</option><option value="m">männlich</option><option value="w">weiblich</option><option value="d">divers</option></select></label></div>
  <div class="row"><button class="pri grow" id="pf-save">Profil speichern</button></div>
- <p class="mut">Bleibt nur auf diesem Gerät. Genutzt wird bisher nur das Gewicht.</p>
+ <p class="mut">Bleibt nur auf diesem Gerät. Genutzt werden bisher das Gewicht und das Geschlecht (für den Avatar).</p>
 </div>
 <nav><button data-tab="train" class="sel">Training</button><button data-tab="plan">Pläne</button><button data-tab="goals">Ziele</button><button data-tab="hist">Verlauf</button></nav>
 <p id="note">Lade Daten …</p>
@@ -290,6 +290,7 @@ function ensure(d,x){
  return draft.sets[x.id];
 }
 function render(){
+ $('#avatar').textContent=profile.sex==='w'?'🏋️‍♀️':'🏋️';
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('sel',b.dataset.tab===tab));
  $('#view').innerHTML=tab==='train'?vTrain():tab==='plan'?vPlan():tab==='goals'?vGoals():vHist()+'<div class="card"><h2>Backup</h2><div class="row"><button class="grow" data-export>Exportieren</button></div><label class="lab">Backup laden<input type="file" id="imp" accept=".json,application/json"></label></div>';
 }

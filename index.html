@@ -202,15 +202,26 @@ const SKILLS={
   {name:'Negative',ex:[['ndip',4,'3–5',150],['adip',3,'5–8',120],['dbbench',3,'8–10',90]],crit:[['ndip',4,4]]},
   {name:'Test',ex:[['dips',5,'1',150],['ndip',3,'3',150],['adip',3,'6',90]],crit:[['dips',1,1]],once:1}]}
 };
-const FILL=[[['press',3,'10–12',90],['lat',2,'12–15',45]],[['rdl',3,'8–10',90],['ohp',2,'10',75]],[['lunge',3,'10',75],['face',2,'15',45]]];
-const skillEx=(key,stage,i)=>SKILLS[key].stages[Math.min(stage,3)].ex.concat(FILL[i]).map(([id,n,r,t])=>({id,name:exName(id),sets:n,reps:r,rest:t}));
+// Reihenfolge: Stufenübungen, auf Wunsch der restliche Körper, zum Schluss kleine Hilfsübungen fürs Ziel (je Tag A/B/C)
+const ACC={
+ pullup:[[['hammer',2,'10–12',60],['face',2,'12–15',60]],[['curl',2,'10–12',60],['plank',2,'30',45]],[['icurl',2,'10–12',60],['crow',2,'10–12',75]]],
+ pushup:[[['tri',2,'10–12',60],['pecdeck',2,'12–15',60]],[['ohext',2,'10–12',60],['ohp',2,'10',75]],[['tri',2,'12–15',60],['crow',2,'10–12',75]]],
+ dips:[[['ohext',2,'10–12',60],['pecdeck',2,'12–15',60]],[['dbbench',2,'8–10',90],['face',2,'15',45]],[['skull',2,'10–12',60],['tri',2,'12–15',60]]]};
+const REST={
+ pull:[[['press',3,'10–12',90],['dbbench',3,'8–10',90]],[['rdl',3,'8–10',90],['ohp',2,'10',75]],[['lunge',2,'10',75],['incline',3,'8–10',90]]],
+ push:[[['press',3,'10–12',90],['pulld',3,'10–12',90]],[['rdl',3,'8–10',90],['row',3,'10–12',90]],[['lunge',2,'10',75],['crow',3,'10–12',90]]]};
+let skillScope='ziel';
+function skillEx(key,stage,i,scope){
+ const seen=new Set(),rest=scope==='ganz'?REST[key==='pullup'?'pull':'push'][i]:[];
+ return SKILLS[key].stages[Math.min(stage,3)].ex.concat(rest,ACC[key][i]).filter(([id])=>!seen.has(id)&&seen.add(id)).map(([id,n,r,t])=>({id,name:exName(id),sets:n,reps:r,rest:t}));
+}
 const stageLabel=g=>g.stage>3?'Geschafft':'Stufe '+(g.stage+1)+' von 4 · '+SKILLS[g.skill].stages[g.stage].name;
 function skillDays(g,freq){
- return Array.from({length:freq},(_,i)=>({id:'g'+g.id+'-'+i,goal:g.id,slot:i,name:SKILLS[g.skill].name+' · '+'ABC'[i],level:freq+'× pro Woche',phase:stageLabel(g),ex:skillEx(g.skill,g.stage,i)}));
+ return Array.from({length:freq},(_,i)=>({id:'g'+g.id+'-'+i,goal:g.id,slot:i,name:SKILLS[g.skill].name+' · '+'ABC'[i],level:freq+'× pro Woche',phase:stageLabel(g),v:2,ex:skillEx(g.skill,g.stage,i,g.scope)}));
 }
 function setStage(g,n){
  g.stage=Math.max(0,Math.min(4,n));g.since=Date.now();LS.set('gym-goals',goals);
- plan.days.forEach(d=>{if(d.goal===g.id){d.phase=stageLabel(g);d.ex=skillEx(g.skill,g.stage,d.slot)}});savePlan();
+ plan.days.forEach(d=>{if(d.goal===g.id){d.phase=stageLabel(g);d.ex=skillEx(g.skill,g.stage,d.slot,g.scope)}});savePlan();
 }
 function passes(entries,[id,n,r]){
  const e=entries.find(e=>e.exId===id);if(!e)return false;const bw=bodyKg();
@@ -230,7 +241,11 @@ function skillCard(g){
  const k=SKILLS[g.skill],st=k.stages[g.stage],days=plan.days.filter(d=>d.goal===g.id);
  let h=`<div class="card"><h2>${k.name}</h2><div class="mut">${stageLabel(g)}</div><div class="prog"><i style="width:${g.stage*25}%"></i></div><ol class="stages">${k.stages.map((x,i)=>`<li class="${i<g.stage?'mut':i===g.stage?'cur':''}">${i<g.stage?'✓ ':''}${x.name}</li>`).join('')}</ol>`;
  if(st)h+=`<p class="mut"><b>Aufstieg</b>, wenn du ${st.once?'einmal':'in 2 Einheiten ('+hits(g)+' von 2)'} schaffst:<br>${st.crit.map(c=>esc(critText(c))).join('<br>')}</p>`;
- if(st&&!days.length)h+=`<div class="row">${[2,3].map(f=>`<button class="pri grow" data-skillplan="${g.id}" data-f="${f}">Plan ${f}× / Woche</button>`).join('')}</div><div class="mut">Ganzkörper, ca. ${mins(skillDays(g,2)[0])} min je Einheit.</div>`;
+ if(st){const sc=g.scope||'ziel';
+  h+=days.length&&planFor!==g.id?`<div class="mut">Dein Plan: ${days.length}× pro Woche, ${sc==='ganz'?'Ziel + restlicher Körper':'nur Ziel'}.</div><div class="row"><button class="grow" data-planfor="${g.id}">Plan ändern</button></div>`:
+  `<div class="row"><label class="lab">Umfang<select data-scope>${[['ziel','Nur Ziel'],['ganz','Ziel + restlicher Körper']].map(([v,t])=>`<option value="${v}" ${v===skillScope?'selected':''}>${t} (ca. ${mins({ex:skillEx(g.skill,g.stage,0,v)})} min)</option>`).join('')}</select></label></div>
+  <div class="mut">${skillScope==='ziel'?'Nur Übungen, die aufs Ziel einzahlen. Beine und den Rest trainierst du dann an anderen Tagen.':'Erst die Zielübungen, dann Beine und Gegenspieler, am Ende kleine Hilfsübungen.'}</div>
+  <div class="row">${[2,3].map(f=>`<button class="pri grow" data-skillplan="${g.id}" data-f="${f}">Plan ${f}× / Woche</button>`).join('')}</div>`}
  if(!bodyKg())h+='<p class="mut">Trag oben dein Körpergewicht ein, dann passen die Aufstiegswerte zu dir.</p>';
  return h+`<div class="row"><button class="grow" data-stage="${g.id}" data-s="-1">Stufe zurück</button><button class="grow" data-stage="${g.id}" data-s="1">Stufe weiter</button></div><div class="row"><button data-delgoal="${g.id}">${armed===g.id?'Wirklich löschen?':'Ziel löschen'}</button></div></div>`;
 }
@@ -243,8 +258,10 @@ function phase(p){
  const name=wk===p.weeks?'Testwoche':wk%4===0?'Entlastung':wk<=p.weeks/2?'Aufbau':'Kraft';
  return{wk,name};
 }
+const ISO=new Set(['lege','legc','calf','calfs','fly','pecdeck','lat','latc','latm','face','curl','hammer','icurl','preach','ccurl','tri','ohext','skull','pullover','crunch','legr','abwheel']);
 function phased(d){
  if(!d?.prog)return d;const{wk,name}=phase(d.prog),heavy=d.prog.role==='heavy';
+ if(ISO.has(d.prog.ex)){const easy=name==='Entlastung';return{...d,phase:`Woche ${wk} von ${d.prog.weeks}${easy?' · Entlastung':''}`,ex:d.ex.map(x=>x.id===d.prog.ex?{...x,sets:easy?2:3,reps:heavy?'6–10':'10–15'}:x)}}
  const S={'Aufbau':[[4,'6',.77],[3,'10',.67]],'Kraft':[[5,'4',.83],[3,'8',.72]],'Entlastung':[[3,'5',.65],[2,'8',.6]],'Testwoche':[[3,'2',.9],[2,'5',.7]]};
  const[sets,reps,pct]=S[name][heavy?0:1];
  return{...d,phase:`Woche ${wk} von ${d.prog.weeks} · ${name}`,ex:d.ex.map(x=>x.id===d.prog.ex?{...x,sets,reps,pct}:x)};
@@ -266,7 +283,8 @@ function buildProgram(g,freq){
  return base.map((id,i)=>{const d=build(PLANS.find(p=>p.id===id));
   let prog=null;
   if(g.type==='kraft'&&(i===0||i===(freq===2?1:2))){const role=i===0?'heavy':'vol';prog={goal:g.id,ex:g.ex,weeks,role,start:today()};
-   d.ex=[{id:g.ex,name:exName(g.ex),sets:role==='heavy'?4:3,reps:role==='heavy'?'6':'10',rest:role==='heavy'?180:120},...d.ex.filter(x=>x.id!==g.ex).slice(0,-1)]}
+   const iso=ISO.has(g.ex),gx={id:g.ex,name:exName(g.ex),sets:role==='heavy'?4:3,reps:role==='heavy'?'6':'10',rest:iso?75:role==='heavy'?180:120};
+   const rest=d.ex.some(x=>x.id===g.ex)?d.ex.filter(x=>x.id!==g.ex):d.ex.slice(0,-1);rest.splice(iso?2:0,0,gx);d.ex=rest}
   const tag=prog?(prog.role==='heavy'?' schwer':' Volumen'):'';
   return{id:'g'+g.id+'-'+i,goal:g.id,name:(g.type==='kraft'?exName(g.ex).split(' (')[0]:'Ziel '+kg(g.target)+' kg')+' · '+OPTS[freq][i]+tag,level:freq+'× pro Woche',ex:d.ex,...(prog?{prog}:{})}});
 }
@@ -276,7 +294,8 @@ function vProgram(g){
  let h='<div class="row"><label class="lab">Trainingsstand<select id="lvl">'+[['beg','Einsteiger (unter 1 Jahr)'],['adv','Fortgeschritten (1–3 Jahre)'],['pro','Erfahren (über 3 Jahre)']].map(([v,t])=>`<option value="${v}" ${v===level?'selected':''}>${t}</option>`).join('')+'</select></label></div>';
  h+=`<p class="mut">${e.need?'Grobe Faustregel: etwa '+e.need+' Wochen bis zum Ziel. Keine Garantie.':!e.cur?'Noch keine Daten, daher ohne Schätzung. Trag erst ein Training ein, dann wird sie genauer.':''}${e.left>0&&e.need>e.left?' <b>Dein Termin ('+e.left+' Wochen) ist dafür wahrscheinlich zu knapp.</b>':''}${e.need>52?' Setz dir besser ein Zwischenziel.':''}${kraft?'':' Das Körpergewicht steuerst du vor allem über die Ernährung, das Training sichert die Muskeln.'}</p>`;
  [2,3,4].forEach(f=>{const days=buildProgram(g,f);h+=`<div class="opt"><b>${f}× pro Woche · ${e.weeks} Wochen</b><ul>${days.map(d=>`<li>${esc(d.name.split(' · ')[1])} <span class="mut">ca. ${mins(d)} min</span></li>`).join('')}</ul><button class="wide" data-prog="${g.id}" data-f="${f}">Diesen Plan wählen</button></div>`});
- if(kraft)h+='<p class="mut">Phasen: Aufbau, dann Kraft, jede vierte Woche Entlastung, am Ende eine Testwoche. Die Zielübung passt Sätze, Wiederholungen und Gewicht automatisch an.</p>';
+ if(kraft&&ISO.has(g.ex))h+='<p class="mut">Isolationsübung: kein Prozent-Schema, sondern erst Wiederholungen, dann Gewicht. Sie kommt nach den Grundübungen, jede vierte Woche wird entlastet.</p>';
+ else if(kraft)h+='<p class="mut">Phasen: Aufbau, dann Kraft, jede vierte Woche Entlastung, am Ende eine Testwoche. Die Zielübung passt Sätze, Wiederholungen und Gewicht automatisch an.</p>';
  return h;
 }
 function rowsFor(x){
@@ -474,7 +493,7 @@ document.addEventListener('click',e=>{
  else if('addgoal'in a&&gType==='skill'){const skill=$('#gskill').value;
   if(goals.some(g=>g.skill===skill)){note('Dieses Ziel gibt es schon.');scrollTo(0,0);return}
   goals.unshift({id:uid(),type:'skill',skill,stage:0,since:Date.now(),created:today()});LS.set('gym-goals',goals);note('Ziel hinzugefügt.');render()}
- else if(a.skillplan){const g=goals.find(q=>q.id===a.skillplan),days=skillDays(g,+a.f);plan.days=plan.days.filter(d=>d.goal!==g.id).concat(days);
+ else if(a.skillplan){const g=goals.find(q=>q.id===a.skillplan);g.scope=skillScope;LS.set('gym-goals',goals);planFor=null;const days=skillDays(g,+a.f);plan.days=plan.days.filter(d=>d.goal!==g.id).concat(days);
   draft=null;LS.set('gym-draft',null);sess=null;saveSess();stopTimer();day=days[0].id;savePlan();tab='train';note('Plan ist in deiner Schnellauswahl.');render();scrollTo(0,0)}
  else if(a.stage){const g=goals.find(q=>q.id===a.stage);if(draft&&plan.days.some(d=>d.id===draft.dayId&&d.goal===g.id)){draft=null;LS.set('gym-draft',null)}setStage(g,g.stage+ +a.s);render()}
  else if('addgoal'in a){const t=num($('#gtarget').value),date=$('#gdate').value,ex=gType==='kraft'?$('#gex').value:null;
@@ -503,13 +522,16 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='gtype'){gType=t.value;render()}
  else if(t.id==='lvl'){level=t.value;render()}
+ else if(t.dataset.scope!==undefined){skillScope=t.value;render()}
  else if(t.id==='pick'){pick=t.value;render()}
  else if(t.dataset.lib!==undefined&&t.value){
   const hit=Object.values(LIB).flat().find(([id])=>id===t.value),x=E(hit?hit[1]:'Eigene Übung',3,'8–12',90);
   if(hit)x.id=hit[0];plan.days[t.dataset.lib].ex.push(x);savePlan();render()}});
 const soft=()=>{if(!document.activeElement?.matches('#view input'))render()};
 render();
-plan=LS.get('gym-plans-v2')||plan;logs=LS.get('gym-logs')||[];planReady=logsReady=true;note('');render();
+plan=LS.get('gym-plans-v2')||plan;logs=LS.get('gym-logs')||[];
+{let ch=0;goals.filter(g=>g.type==='skill').forEach(g=>plan.days.forEach(d=>{if(d.goal===g.id&&!d.v){d.v=2;d.ex=skillEx(g.skill,g.stage,d.slot||0,g.scope);ch=1}}));if(ch)savePlan()}
+planReady=logsReady=true;note('');render();
 navigator.storage?.persist?.();
 const fillProf=()=>['weight','age','height','sex'].forEach(k=>$('#pf-'+k).value=profile[k]??'');
 $('#profbtn').onclick=()=>{const p=$('#prof');p.hidden=!p.hidden;$('#profbtn').setAttribute('aria-expanded',!p.hidden);if(!p.hidden)fillProf()};

@@ -67,6 +67,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px;ma
 .chooser{margin-top:8px;padding:10px;border:1px solid var(--acc);border-radius:12px}.mchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.mchip{border-radius:99px;padding:6px 12px;font-size:14px}.mchip.p{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}.mchip.s{border-color:var(--acc);color:var(--acc);background:transparent;border-style:dashed}
 .pv summary{cursor:pointer;padding:4px 0}.frow{display:flex;align-items:center;gap:8px;margin-top:6px}.frow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.frow button{min-width:40px;padding:4px 0}.frow button:disabled{opacity:.3}.frow b{min-width:26px;text-align:center}#pv{margin-top:6px}
 .warn{border-color:#c8930f}.warn>b{color:#f2c14e}.warn p{margin:6px 0}
+.ophead{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px}.opch{display:block;width:100%;text-align:left;margin-top:4px;padding:9px 12px;color:var(--mut)}.opch.on{color:inherit;border-color:var(--acc)}
+.mrow.cmp{grid-template-columns:104px 1fr 66px}.mrow .good{color:var(--acc)}
 #timer{position:fixed;left:12px;right:12px;bottom:12px;max-width:496px;margin:auto;display:flex;gap:8px;align-items:center;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:8px 12px}
 #timer[hidden]{display:none}#clock{flex:1;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
 svg{width:100%;height:auto;margin-top:8px}
@@ -354,7 +356,75 @@ function vPreview(){
  const tot=plan.days.reduce((s,d)=>s+perWeek(d),0);
  return `<details class="card pv" data-key="preview" ${opened.has('preview')?'open':''}><summary><b>Wochenvorschau</b> <span class="mut">· ${tot} Einheiten pro Woche</span></summary>
  <p class="mut">Wie oft machst du jeden Plan pro Woche? Daraus ergeben sich die geplanten Sätze pro Muskel.</p>${plan.days.map((d,di)=>`<div class="frow"><span>${esc(d.name)}</span><button data-freq="${di}" data-v="-1" aria-label="${esc(d.name)} seltener" ${perWeek(d)<=0?'disabled':''}>−</button><b>${perWeek(d)}×</b><button data-freq="${di}" data-v="1" aria-label="${esc(d.name)} öfter" ${perWeek(d)>=7?'disabled':''}>+</button></div>`).join('')}
- <div id="pv">${previewBars()}</div></details>`;
+ ${opt?'':`<div id="pv">${previewBars()}</div>`}${vOpt()}</details>`;
+}
+// Optimierer: kleine Schritte auf deinen Plänen, nur als Vorschlag.
+// Ziel 8–12 Sätze pro Muskel und Woche; max. 5 min mehr pro Plan; Ermüdung je Satz: schwere Beinübung 3, Grundübung 2, Isolation 1;
+// ab dem 5. Satz einer Übung zählt jeder weitere weniger; max. 8 wirksame direkte Sätze pro Muskel und Einheit.
+const LO=8,HI=12,PLUS=300,FPLUS=6,SETCAP=6,MUSCAP=8;
+const HEAVY=new Set(['squat','dead','rdl','bss','lunge','hack']);
+const COMP=new Set(['press','hipt','bench','dbbench','incline','inclm','ohp','bbohp','pullup','pulld','row','bbrow','crow','dbrow','dips','cgbp','pushup']);
+const fat=id=>HEAVY.has(id)?3:COMP.has(id)?2:1,iso=id=>fat(id)===1;
+const POOL={hams:['legc','rdl'],chest:['pecdeck','dbbench','fly'],calves:['calf','calfs'],rdelt:['face'],sdelt:['lat','latc'],ub:['crow','face'],lats:['pulld','pullover'],
+ bi:['curl','hammer','icurl'],tri:['tri','ohext'],quads:['lege','press'],glutes:['hipt'],fdelt:['ohp'],core:['crunch','legr']};
+const eff=n=>Math.min(n,4)+Math.max(0,Math.min(n,5)-4)*.7+Math.max(0,n-5)*.4;
+const prim=x=>(mapFor({exId:x.id,name:x.name})||'').split('|')[0].split(' ').filter(Boolean);
+const secs=d=>{let t=0,last=0;d.ex.forEach(x=>{const n=num(x.sets);if(n){t+=n*(setDur(x)+num(x.rest))+60;last=num(x.rest)+60}});return t-last};
+const fatOf=d=>d.ex.reduce((a,x)=>a+num(x.sets)*fat(x.id),0);
+function effVol(days){const V={};days.forEach(d=>{const f=perWeek(d);if(f)d.ex.forEach(x=>{const m=mapFor({exId:x.id,name:x.name});if(!m)return;const e=eff(num(x.sets)),[p,h='']=m.split('|');
+ p.split(' ').filter(Boolean).forEach(k=>V[k]=(V[k]||0)+e*f);h.split(' ').filter(Boolean).forEach(k=>V[k]=(V[k]||0)+e*f/2)})});return V}
+const score=V=>MUS.reduce((a,[k])=>{const v=V[k]||0;return a+(v<LO?(LO-v)**2:v>HI?.5*(v-HI)**2:0)},0);
+const musLoad=(d,k)=>d.ex.reduce((a,x)=>a+(prim(x).includes(k)?eff(num(x.sets)):0),0);
+function okPlan(d,b){return secs(d)<=b.t+PLUS&&fatOf(d)<=b.f+FPLUS&&MUS.every(([k])=>musLoad(d,k)<=Math.max(MUSCAP,b.m[k]))}
+function freshEx(id){const c=custom[id];return{id,name:c?c.name:exName(id),sets:3,reps:iso(id)?'10–15':'8–12',rest:HEAVY.has(id)?150:iso(id)?60:120,_new:1}}
+function optimize(){
+ const W=structuredClone(plan.days);W.forEach(d=>d.ex.forEach((x,i)=>{x._k=i;x._s=num(x.sets)}));
+ const base=W.map(d=>({t:secs(d),f:fatOf(d),m:Object.fromEntries(MUS.map(([k])=>[k,musLoad(d,k)]))}));
+ const known=new Set([...W.flatMap(d=>d.ex.map(x=>x.id)),...Object.keys(custom)]),gone=W.map(()=>new Set()),goalEx=new Set(goals.map(g=>g.ex));
+ const pool=k=>[...new Set([...Object.keys(custom).filter(id=>prim({id,name:custom[id].name}).includes(k)),...W.flatMap(d=>d.ex).filter(x=>prim(x).includes(k)).map(x=>x.id),...(POOL[k]||[])])];
+ for(let step=0;step<30;step++){
+  const V=effVol(W),cur=score(V),need=MUS.map(([k])=>k).filter(k=>(V[k]||0)<LO);let best=null;
+  // Kürzen allein bringt keinen Gewinn: Zeit und Ermüdung kosten nur, wenn sie steigen; kein Schritt darf einen Muskel unter 8 drücken, der vorher drüber lag; getauscht wird nur, wenn die Muskeln der alten Übung danach noch bei mind. 8 liegen
+  const tryMove=(di,mut,extra,out)=>{const d=W[di],keep=structuredClone(d);mut(d);
+   const V2=effVol(W),harm=MUS.some(([k])=>(V[k]||0)>=LO&&(V2[k]||0)<LO)||(out&&prim(out).some(k=>(V2[k]||0)<LO));
+   if(!harm&&okPlan(d,base[di])){const gain=cur-score(V2)-Math.max(0,secs(d)-secs(keep))/60*.15-Math.max(0,fatOf(d)-fatOf(keep))*.25-extra;if(gain>.3&&(!best||gain>best.gain))best={gain,di,out,d:structuredClone(d)}}
+   W[di]=keep};
+  W.forEach((d,di)=>{if(!perWeek(d))return;
+   d.ex.forEach((x,xi)=>{const n=num(x.sets);
+    if(n<SETCAP)tryMove(di,p=>p.ex[xi].sets=n+1,0);
+    if(n>(iso(x.id)?2:3)&&!goalEx.has(x.id))tryMove(di,p=>p.ex[xi].sets=n-1,0);
+    if(iso(x.id)&&!x._new)need.forEach(k=>pool(k).filter(id=>iso(id)&&id!==x.id&&!d.ex.some(y=>y.id===id)&&!gone[di].has(id)).forEach(id=>tryMove(di,p=>{const y=p.ex[xi];Object.assign(y,{id,name:freshEx(id).name,reps:freshEx(id).reps,_from:y._from||x.name})},known.has(id)?.5:1.2,x)))});
+   need.forEach(k=>pool(k).filter(id=>!d.ex.some(y=>y.id===id)&&!gone[di].has(id)).forEach(id=>[2,3].forEach(n=>tryMove(di,p=>{const e={...freshEx(id),sets:n};if(iso(id))p.ex.push(e);else{const at=p.ex.findLastIndex(y=>!iso(y.id))+1;p.ex.splice(at,0,e)}},known.has(id)?.8:1.5))))});
+  if(!best)break;W[best.di]=best.d;if(best.out)gone[best.di].add(best.out.id);
+ }
+ // Änderungen als einzelne Schritte, jeweils auf den Originalplan anwendbar
+ const ops=[];
+ W.forEach((d,di)=>{const o=plan.days[di];
+  d.ex.forEach(x=>{
+   if(x._new)ops.push({t:'add',di,ex:{id:x.id,name:x.name,sets:num(x.sets),reps:x.reps,rest:x.rest},txt:`+ ${esc(x.name)} · ${num(x.sets)} Sätze`});
+   else if(x._from)ops.push({t:'swap',di,k:x._k,ex:{id:x.id,name:x.name,reps:x.reps,sets:num(x.sets)},txt:`${esc(x._from)} → ${esc(x.name)}${num(x.sets)!==x._s?' · '+num(x.sets)+' Sätze':''}`});
+   else if(num(x.sets)!==x._s)ops.push({t:'sets',di,k:x._k,to:num(x.sets),txt:`${esc(x.name)}: ${x._s} → ${num(x.sets)} Sätze`})})});
+ return ops;
+}
+function applyOps(ops){
+ const D=structuredClone(plan.days);
+ ops.filter(o=>o.t!=='add').forEach(o=>{const x=D[o.di].ex[o.k];if(o.t==='sets')x.sets=o.to;else Object.assign(x,o.ex)});
+ ops.filter(o=>o.t==='add').forEach(o=>{const p=D[o.di],e={...E(o.ex.name,o.ex.sets,o.ex.reps,o.ex.rest),id:o.ex.id};
+  if(iso(e.id))p.ex.push(e);else p.ex.splice(p.ex.findLastIndex(y=>!iso(y.id))+1,0,e)});
+ return D;
+}
+let opt=null,undo=null;
+function vOpt(){
+ if(!opt)return `<div class="row"><button class="pri grow" data-optrun>✨ Optimieren</button>${undo?'<button class="grow" data-optundo>↶ Rückgängig</button>':''}</div>`;
+ if(!opt.ops.length)return '<p>Deine Pläne sind innerhalb der Grenzen schon gut verteilt. Ich habe keine sinnvolle Änderung gefunden.</p><div class="row"><button class="grow" data-optclose>Schließen</button></div>';
+ const sel=opt.ops.filter((_,i)=>opt.on.has(i)),after=applyOps(sel);
+ const A=tally(plan.days.flatMap(d=>planItems(d,perWeek(d)))).sum,B=tally(after.flatMap(d=>planItems(d,perWeek(d)))).sum,max=Math.max(20,...Object.values(A),...Object.values(B)),pc=v=>v/max*100;
+ let h='<h3>Vorschlag</h3><p class="mut">Tipp auf eine Änderung, um sie ab- oder wieder anzuwählen.</p>';
+ plan.days.forEach((d,di)=>{const l=opt.ops.map((o,i)=>[o,i]).filter(([o])=>o.di===di);if(!l.length)return;
+  h+=`<div class="ophead"><b>${esc(d.name)}</b><span class="mut">${mins(d)} → ${mins(after[di])} min</span></div>`+l.map(([o,i])=>`<button class="opch ${opt.on.has(i)?'on':''}" data-optt="${i}" aria-pressed="${opt.on.has(i)}">${opt.on.has(i)?'✓':'○'} ${o.txt}</button>`).join('')});
+ h+='<h3>Sätze pro Woche vorher → nachher</h3>'+MUS.map(([k,n])=>{const a=A[k]||0,b=B[k]||0,good=b>=LO&&b<=HI;return `<div class="mrow cmp ${b?'':'mut'}"><span>${n}</span><div class="mbar"><i class="d" style="width:${pc(b)}%"></i><b style="left:${pc(LO)}%"></b><b style="left:${pc(HI)}%"></b></div><span class="${a!==b&&good?'good':''}">${a===b?de1(b):de1(a)+' → '+de1(b)}</span></div>`}).join('');
+ h+='<p class="mut">Linien bei 8 und 12 Sätzen: dein Zielbereich. Grundübungen tauscht der Optimierer nie, er ändert dort nur die Satzzahl.</p>';
+ return h+`<div class="row"><button class="grow" data-optclose>Verwerfen</button><button class="pri grow" data-optapply ${sel.length?'':'disabled'}>Übernehmen</button></div>`;
 }
 // Erholung: direkt mit mind. 3 Sätzen vor weniger als 36 Std. trainiert; Waden, Core und seitliche Schulter erholen sich schnell
 const FAST=new Set(['calves','core','sdelt']),RECOVER=36;
@@ -399,7 +469,9 @@ function vHist(){
 }
 const failed=()=>note('Speichern hat nicht geklappt. Ist der Speicher voll oder der private Modus aktiv?');
 let planChain=Promise.resolve(),planT;
-function savePlan(){
+// Jede Planänderung macht einen offenen Vorschlag und das Rückgängig ungültig (keep: vom Optimierer selbst)
+function savePlan(keep){
+ if(!keep){opt=null;undo=null}
  if(!db){try{localStorage.setItem('gym-plans-v2',JSON.stringify(plan))}catch(e){failed()}return}
  clearTimeout(planT);planT=setTimeout(()=>{const copy=structuredClone(plan);
   if(db)planChain=planChain.then(()=>db.doc('plan/main').set(copy)).catch(failed);else LS.set('gym-plans-v2',copy)},600);
@@ -476,7 +548,12 @@ document.addEventListener('click',e=>{
    const id=lib||dup?.[0]||uid();if(!lib)custom[id]={name,mus:musStr(newEx.mus)};
    if(!d.ex.some(x=>x.id===id))d.ex.push({...E(lib?exName(lib):name,3,'8–12',90),id});note(lib||dup?'Die Übung gab es schon, ich habe sie hinzugefügt.':'Übung angelegt.')}
   LS.set('gym-custom',custom);savePlan();newEx=null;render()}
- else if(a.freq!==undefined){const d=plan.days[a.freq];d.perWeek=Math.max(0,Math.min(7,perWeek(d)+ +a.v));savePlan();render()}
+ else if(a.freq!==undefined){const d=plan.days[a.freq];d.perWeek=Math.max(0,Math.min(7,perWeek(d)+ +a.v));opt=null;savePlan(1);render()}
+ else if('optrun'in a){const ops=optimize();opt={ops,on:new Set(ops.map((_,i)=>i))};opened.add('preview');render()}
+ else if(a.optt!==undefined){if(!opt)return render();const i=+a.optt;opt.on.has(i)?opt.on.delete(i):opt.on.add(i);render()}
+ else if('optclose'in a){opt=null;render()}
+ else if('optapply'in a){if(!opt)return render();undo=structuredClone(plan.days);plan.days=applyOps(opt.ops.filter((_,i)=>opt.on.has(i)));opt=null;savePlan(1);note('Pläne optimiert. Mit „Rückgängig“ holst du den alten Stand zurück.');render()}
+ else if('optundo'in a){if(!undo)return render();plan.days=undo;undo=null;savePlan(1);note('Alter Stand wiederhergestellt.');render()}
  else if('finish'in a)finish();
  else if('discard'in a){if(arm('discard')){draft=null;LS.set('gym-draft',null);sess=null;saveSess();stopTimer();render()}}
  else if('delex'in a){const d=plan.days[a.d];if(arm(a.d+':'+a.x)){d.ex.splice(a.x,1);savePlan();render()}}

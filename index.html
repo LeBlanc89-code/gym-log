@@ -68,7 +68,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px;ma
 .pv summary{cursor:pointer;padding:4px 0}.frow{display:flex;align-items:center;gap:8px;margin-top:6px}.frow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.frow button{min-width:40px;padding:4px 0}.frow button:disabled{opacity:.3}.frow b{min-width:26px;text-align:center}#pv{margin-top:6px}
 .warn{border-color:#c8930f}.warn>b{color:#f2c14e}.warn p{margin:6px 0}
 .ophead{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px}.opch{display:block;width:100%;text-align:left;margin-top:4px;padding:9px 12px;color:var(--mut)}.opch.on{color:inherit;border-color:var(--acc)}
-.focus{margin:12px 0 4px}.flab{display:flex;justify-content:space-between;align-items:baseline}#focuslbl{color:var(--acc);font-weight:600}#focus{width:100%;accent-color:var(--acc);margin:8px 0 2px}.fends{display:flex;justify-content:space-between;font-size:12px}
+.focus{margin:14px 0 6px;padding:10px 12px 8px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}.pvh{margin:18px 0 4px}.flab{display:flex;justify-content:space-between;align-items:baseline}#focuslbl{color:var(--acc);font-weight:600}#focus{width:100%;accent-color:var(--acc);margin:8px 0 2px}.fends{display:flex;justify-content:space-between;font-size:12px}
 .mrow .low{color:#f2c14e}
 .mrow.cmp{grid-template-columns:104px 1fr 66px}.mrow .good{color:var(--acc)}
 #timer{position:fixed;left:12px;right:12px;bottom:12px;max-width:496px;margin:auto;display:flex;gap:8px;align-items:center;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:8px 12px}
@@ -359,7 +359,7 @@ function vPreview(){
  return `<details class="card pv" data-key="preview" ${opened.has('preview')?'open':''}><summary><b>Wochenvorschau</b> <span class="mut">· ${tot} Einheiten pro Woche</span></summary>
  <p class="mut">Wie oft machst du jeden Plan pro Woche? Daraus ergeben sich die geplanten Sätze pro Muskel.</p>${plan.days.map((d,di)=>`<div class="frow"><span>${esc(d.name)}</span><button data-freq="${di}" data-v="-1" aria-label="${esc(d.name)} seltener" ${perWeek(d)<=0?'disabled':''}>−</button><b>${perWeek(d)}×</b><button data-freq="${di}" data-v="1" aria-label="${esc(d.name)} öfter" ${perWeek(d)>=7?'disabled':''}>+</button></div>`).join('')}
  <div class="focus"><div class="flab"><b>Schwerpunkt</b><span id="focuslbl">${FOCUS[focus()+2]}</span></div><input type="range" id="focus" min="-2" max="2" step="1" value="${focus()}" aria-label="Schwerpunkt von Oberkörper bis Beine"><div class="fends mut"><span>Oberkörper</span><span>Balance</span><span>Beine</span></div></div>
- ${opt?'':`<div id="pv">${previewBars()}</div>`}${vOpt()}</details>`;
+ ${opt?'':`<h3 class="pvh">Geplante Sätze pro Woche</h3><div id="pv">${previewBars()}</div>`}${vOpt()}</details>`;
 }
 // Schwerpunkt: Die Wochenzeit bleibt, der Schieber verteilt sie. Jeder Muskel bekommt bis zu 4 Sätze Grundbedarf,
 // der Rest geht je nach Schieber an Oberkörper oder Beine; Core läuft unabhängig mit. Zielband: 90–125 % des Solls.

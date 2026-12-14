@@ -65,6 +65,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px;ma
 .arch summary{cursor:pointer;padding:4px 0}.hw{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.hw h2{font-size:16px;margin:0}
 .addex{margin-top:8px}.results{display:flex;flex-direction:column;gap:4px;margin-top:6px}.results:empty{display:none}.res{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:10px 12px}.res .mut{font-size:12px;white-space:nowrap}.res.new{color:var(--acc);font-weight:600;justify-content:flex-start}
 .chooser{margin-top:8px;padding:10px;border:1px solid var(--acc);border-radius:12px}.mchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.mchip{border-radius:99px;padding:6px 12px;font-size:14px}.mchip.p{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}.mchip.s{border-color:var(--acc);color:var(--acc);background:transparent;border-style:dashed}
+.pv summary{cursor:pointer;padding:4px 0}.frow{display:flex;align-items:center;gap:8px;margin-top:6px}.frow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.frow button{min-width:40px;padding:4px 0}.frow button:disabled{opacity:.3}.frow b{min-width:26px;text-align:center}#pv{margin-top:6px}
+.warn{border-color:#c8930f}.warn>b{color:#f2c14e}.warn p{margin:6px 0}
 #timer{position:fixed;left:12px;right:12px;bottom:12px;max-width:496px;margin:auto;display:flex;gap:8px;align-items:center;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:8px 12px}
 #timer[hidden]{display:none}#clock{flex:1;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
 svg{width:100%;height:auto;margin-top:8px}
@@ -242,7 +244,7 @@ function vTrain(){
  if(!plan.days.length)return '<div class="card"><h2>Kein Training ausgewählt</h2><p class="mut">Deine Pläne legst du im Reiter „Pläne“ an.</p></div>';
  const d=curDay();
  let h='<p class="mut">Jeder Satz mit 1–2 Wdh. in Reserve. Obergrenze in allen Sätzen geschafft? Nächstes Mal Gewicht erhöhen.</p><div class="chips">'+plan.days.map(x=>`<button data-day="${esc(x.id)}" class="${x.id===d.id?'sel':''}">${esc(x.name)} · ${mins(x)} min</button>`).join('')+'</div>';
- h+=vStart(d);
+ h+=vRecover(d)+vStart(d);
  for(const x of d.ex){
   const l=lastEntry(x.id);
   const g=suggest(x);
@@ -269,7 +271,7 @@ const tone=n=>/bein/i.test(n)?'legs':/push/i.test(n)?'push':/pull/i.test(n)?'pul
 const head=(d,key)=>`<details class="plan ${tone(d.name)}" data-key="${esc(key)}" ${opened.has(key)?'open':''}><summary><span class="pname">${esc(d.name)}</span><span class="meta">${d.level?`<i>${esc(d.level)}</i>`:''}<i>${mins(d)} min</i><i>${d.ex.length} Übungen</i></span></summary>`;
 function vPlan(){
  if(!planReady)return '<p>Pläne werden geladen …</p>';
- let h='<button class="pri wide" data-addday>+ Neuen Plan anlegen</button><h3>Meine Pläne</h3>';
+ let h='<button class="pri wide" data-addday>+ Neuen Plan anlegen</button>'+vPreview()+'<h3>Meine Pläne</h3>';
  if(!plan.days.length)h+='<p class="mut">Noch leer. Leg oben deinen ersten Plan an.</p>';
  plan.days.forEach((d,di)=>{
   h+=head(d,'my-'+d.id)+`<input class="wide title" aria-label="Name des Plans" data-dn="${di}" value="${esc(d.name)}">`;
@@ -321,20 +323,56 @@ const chooser=()=>`<div class="chooser"><input class="wide" data-nxname value="$
  <div class="row"><button class="grow" data-nxcancel>Abbrechen</button><button class="pri grow" data-nxsave>${newEx.id?'Speichern':'Anlegen'}</button></div></div>`;
 let wk=0;
 const monday=off=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7+off*7);return d};
-function vMuscles(){
- const a=monday(wk),b=monday(wk+1),sum={},dir={},other=new Map();
- logs.filter(w=>w.date>=a&&w.date<b).forEach(w=>w.entries.forEach(e=>{
-  const n=e.sets.filter(q=>q.r>0).length,m=mapFor(e);if(!n)return;
+// Zählung für Verlauf, Wochenvorschau und Erholung
+const logItems=w=>w.entries.map(e=>({exId:e.exId,name:e.name,n:e.sets.filter(q=>q.r>0).length}));
+const planItems=(d,f=1)=>d.ex.map(x=>({exId:x.id,name:x.name,n:num(x.sets)*f}));
+function tally(items){
+ const sum={},dir={},other=new Map();
+ items.forEach(e=>{const n=e.n,m=mapFor(e);if(!n)return;
   if(!m){other.set(e.name,(other.get(e.name)||0)+n);return}
   const[p,h='']=m.split('|');
   p.split(' ').filter(Boolean).forEach(k=>{sum[k]=(sum[k]||0)+n;dir[k]=(dir[k]||0)+n});
-  h.split(' ').filter(Boolean).forEach(k=>sum[k]=(sum[k]||0)+n/2)}));
- const max=Math.max(20,...Object.values(sum)),pc=v=>v/max*100,f=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
- let h=`<div class="card"><div class="wkhead"><button data-wk="-1" aria-label="Woche zurück">‹</button><div><h2>Sätze pro Muskel</h2><div class="mut">${wk===0?'Diese Woche · ':wk===-1?'Letzte Woche · ':''}${f(a)}–${f(new Date(b-864e5))}</div></div><button data-wk="1" ${wk>=0?'disabled':''} aria-label="Woche vor">›</button></div>`;
- h+=MUS.map(([k,n])=>{const v=sum[k]||0,d=dir[k]||0;return `<div class="mrow ${v?'':'mut'}"><span>${n}</span><div class="mbar"><i class="d" style="width:${pc(d)}%"></i><i class="s" style="width:${pc(v-d)}%"></i><b style="left:${pc(10)}%"></b></div><span>${de1(v)}</span></div>`}).join('');
+  h.split(' ').filter(Boolean).forEach(k=>sum[k]=(sum[k]||0)+n/2)});
+ return{sum,dir,other};
+}
+function bars({sum,dir,other}){
+ const max=Math.max(20,...Object.values(sum)),pc=v=>v/max*100;
+ let h=MUS.map(([k,n])=>{const v=sum[k]||0,d=dir[k]||0;return `<div class="mrow ${v?'':'mut'}"><span>${n}</span><div class="mbar"><i class="d" style="width:${pc(d)}%"></i><i class="s" style="width:${pc(v-d)}%"></i><b style="left:${pc(10)}%"></b></div><span>${de1(v)}</span></div>`}).join('');
  h+='<p class="mut">Dunkel: direkt trainiert · Hell: als Hilfsmuskel, zählt halb. Die Linie liegt bei 10 Sätzen. Für Muskelaufbau gelten grob 10–20 Sätze pro Woche als Richtwert.</p>';
- if(other.size)h+=`<p class="mut">Ohne Zuordnung: ${[...other].map(([n,c])=>esc(n)+' ('+c+')').join(', ')}. Zuordnen kannst du sie im Plan über 💪.</p>`;
- return h+'</div>';
+ if(other.size)h+=`<p class="mut">Ohne Zuordnung: ${[...other].map(([n,c])=>esc(n)+' ('+de1(c)+')').join(', ')}. Zuordnen kannst du sie im Plan über 💪.</p>`;
+ return h;
+}
+function vMuscles(){
+ const a=monday(wk),b=monday(wk+1),f=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
+ return `<div class="card"><div class="wkhead"><button data-wk="-1" aria-label="Woche zurück">‹</button><div><h2>Sätze pro Muskel</h2><div class="mut">${wk===0?'Diese Woche · ':wk===-1?'Letzte Woche · ':''}${f(a)}–${f(new Date(b-864e5))}</div></div><button data-wk="1" ${wk>=0?'disabled':''} aria-label="Woche vor">›</button></div>`
+  +bars(tally(logs.filter(w=>w.date>=a&&w.date<b).flatMap(logItems)))+'</div>';
+}
+const perWeek=d=>d.perWeek??1;
+const previewBars=()=>bars(tally(plan.days.flatMap(d=>planItems(d,perWeek(d)))));
+function vPreview(){
+ if(!plan.days.length)return '';
+ const tot=plan.days.reduce((s,d)=>s+perWeek(d),0);
+ return `<details class="card pv" data-key="preview" ${opened.has('preview')?'open':''}><summary><b>Wochenvorschau</b> <span class="mut">· ${tot} Einheiten pro Woche</span></summary>
+ <p class="mut">Wie oft machst du jeden Plan pro Woche? Daraus ergeben sich die geplanten Sätze pro Muskel.</p>${plan.days.map((d,di)=>`<div class="frow"><span>${esc(d.name)}</span><button data-freq="${di}" data-v="-1" aria-label="${esc(d.name)} seltener" ${perWeek(d)<=0?'disabled':''}>−</button><b>${perWeek(d)}×</b><button data-freq="${di}" data-v="1" aria-label="${esc(d.name)} öfter" ${perWeek(d)>=7?'disabled':''}>+</button></div>`).join('')}
+ <div id="pv">${previewBars()}</div></details>`;
+}
+// Erholung: direkt mit mind. 3 Sätzen vor weniger als 36 Std. trainiert; Waden, Core und seitliche Schulter erholen sich schnell
+const FAST=new Set(['calves','core','sdelt']),RECOVER=36;
+function direct(items){const o={};items.forEach(e=>{const m=mapFor(e);if(!m||!e.n)return;m.split('|')[0].split(' ').filter(Boolean).forEach(k=>o[k]=(o[k]||0)+e.n)});return o}
+function clashes(d){
+ const now=Date.now(),want=direct(planItems(d)),out=[];
+ logs.filter(w=>now-w.date<RECOVER*36e5).forEach(w=>{const got=direct(logItems(w));
+  Object.keys(got).forEach(k=>{if(got[k]>=3&&(want[k]||0)>=3&&!FAST.has(k)&&!out.some(o=>o.k===k))out.push({k,h:Math.max(1,Math.round((now-w.date)/36e5)),day:w.dayName})})});
+ return out;
+}
+function vRecover(d){
+ if(sess)return '';
+ const c=clashes(d);if(!c.length)return '';
+ const g=new Map(),name=k=>MUS.find(m=>m[0]===k)[1];
+ c.forEach(x=>{const key=x.day+'\u0000'+x.h;g.set(key,(g.get(key)||[]).concat(name(x.k)))});
+ const txt=[...g].map(([key,ms])=>{const[day,h]=key.split('\u0000');return `${ms.join(', ')}: vor ${h} Std. direkt trainiert (${esc(day)})`}).join('<br>');
+ const alt=plan.days.filter(p=>p.id!==d.id&&p.ex.length&&!clashes(p).length);
+ return `<div class="card warn"><b>Erholung</b><p>${txt}</p><p class="mut">Dort bringst du heute vermutlich weniger Leistung.${alt.length?' Passt heute besser:':''}</p>${alt.length?`<div class="chips">${alt.map(p=>`<button data-day="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`:''}</div>`;
 }
 function vHist(){
  if(!logs.length)return '<p>Noch kein Training gespeichert.</p>';
@@ -438,6 +476,7 @@ document.addEventListener('click',e=>{
    const id=lib||dup?.[0]||uid();if(!lib)custom[id]={name,mus:musStr(newEx.mus)};
    if(!d.ex.some(x=>x.id===id))d.ex.push({...E(lib?exName(lib):name,3,'8–12',90),id});note(lib||dup?'Die Übung gab es schon, ich habe sie hinzugefügt.':'Übung angelegt.')}
   LS.set('gym-custom',custom);savePlan();newEx=null;render()}
+ else if(a.freq!==undefined){const d=plan.days[a.freq];d.perWeek=Math.max(0,Math.min(7,perWeek(d)+ +a.v));savePlan();render()}
  else if('finish'in a)finish();
  else if('discard'in a){if(arm('discard')){draft=null;LS.set('gym-draft',null);sess=null;saveSess();stopTimer();render()}}
  else if('delex'in a){const d=plan.days[a.d];if(arm(a.d+':'+a.x)){d.ex.splice(a.x,1);savePlan();render()}}
@@ -454,7 +493,7 @@ document.addEventListener('input',e=>{
  else if(a.search!==undefined){srch={di:+a.search,q:t.value};$('#res-'+a.search).innerHTML=results(+a.search)}
  else if(a.nxname!==undefined){newEx.name=t.value;if(newEx.auto){newEx.mus=musObj(guess(t.value));document.querySelector('.mchips').outerHTML=mchips()}}
  else if(a.dn!==undefined){plan.days[a.dn].name=t.value;savePlan()}
- else if(a.k){plan.days[a.d].ex[a.x][a.k]=a.k==='name'||a.k==='reps'?t.value:a.k==='step'?num(t.value):Math.min(a.k==='sets'?12:999,Math.max(0,Math.round(num(t.value))));savePlan()}
+ else if(a.k){plan.days[a.d].ex[a.x][a.k]=a.k==='name'||a.k==='reps'?t.value:a.k==='step'?num(t.value):Math.min(a.k==='sets'?12:999,Math.max(0,Math.round(num(t.value))));savePlan();if(a.k==='sets'&&$('#pv'))$('#pv').innerHTML=previewBars()}
 });
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='pick'){pick=t.value;render()}

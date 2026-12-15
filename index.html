@@ -127,8 +127,11 @@ function suggest(x){
  if(min<lo){const b=hist[1]&&top(hist[1]);
   if(b&&b.w>=a.w&&Math.min(...b.sets.map(q=>q.r))<lo&&a.w>0)return{w:Math.max(0,a.w-step),r:lo,why:'zweimal unter dem Ziel, etwas leichter'};
   return{w:a.w,r:lo,why:'Gewicht halten, Ziel erreichen'}}
- return{w:a.w,r:Math.min(hi,min+1),why:min>=hi?'Gewicht halten, in allen Sätzen schaffen':'Gewicht halten, eine Wdh. mehr'};
+ // Ziel pro Satz: mindestens wie letztes Mal, der schwächste Satz eine mehr (bis zur Obergrenze)
+ const rs=Array.from({length:Math.max(1,num(x.sets))},(_,i)=>{const r=a.sets[i]?.r;return r==null?min:Math.min(hi,r===min?r+1:r)});
+ return{w:a.w,r:Math.min(hi,min+1),rs,why:min>=hi?'Gewicht halten, in allen Sätzen schaffen':'Gewicht halten, schwächster Satz eine Wdh. mehr'};
 }
+const repTxt=g=>g.rs&&new Set(g.rs).size>1?g.rs.join(' / '):g.r;
 // PR: abgehakter Satz über allem, was bisher gespeichert oder heute geschafft wurde
 function prs(x,rows){
  const old=logs.flatMap(w=>w.entries.filter(e=>e.exId===x.id).flatMap(e=>e.sets));
@@ -253,11 +256,11 @@ function vTrain(){
   const l=lastEntry(x.id);
   const g=suggest(x);
   h+=`<div class="card"><h2>${esc(x.name)}</h2><div class="mut">Ziel ${esc(x.sets)}×${esc(x.reps)} · Pause ${esc(x.rest)} s${l?'<br>Zuletzt: '+l.sets.map(s=>fmtSet(x.id,s)).join(', '):''}</div>`;
-  h+=`<div class="tip">${g?'<b>Heute: '+(m2=>m2.sec?g.r+' s':(g.w?de1(g.w)+' kg'+(m2.assist?' Hilfe':'')+' × ':'')+g.r+(g.w?'':' Wdh.'))(META[x.id]||{})+'</b> <span class="mut">'+g.why+'</span>':META[x.id]?.bw?'<span class="mut">Erstes Mal: so weit, wie es sauber geht.</span>':META[x.id]?.assist?'<span class="mut">Erstes Mal: so viel Hilfe, dass du '+esc(x.reps)+' Wdh. sauber schaffst. Bei Band die Hilfe grob schätzen.</span>':'<span class="mut">Erstes Mal: Wähle ein Gewicht, mit dem du '+esc(x.reps)+' Wdh. sauber schaffst.</span>'}</div>`;
+  h+=`<div class="tip">${g?'<b>Heute: '+(m2=>m2.sec?g.r+' s':(g.w?de1(g.w)+' kg'+(m2.assist?' Hilfe':'')+' × ':'')+repTxt(g)+(g.w?'':' Wdh.'))(META[x.id]||{})+'</b> <span class="mut">'+g.why+'</span>':META[x.id]?.bw?'<span class="mut">Erstes Mal: so weit, wie es sauber geht.</span>':META[x.id]?.assist?'<span class="mut">Erstes Mal: so viel Hilfe, dass du '+esc(x.reps)+' Wdh. sauber schaffst. Bei Band die Hilfe grob schätzen.</span>':'<span class="mut">Erstes Mal: Wähle ein Gewicht, mit dem du '+esc(x.reps)+' Wdh. sauber schaffst.</span>'}</div>`;
   const m=META[x.id]||{};h+=`<div class="set mut"><span>#</span><span>${m.assist?'Hilfe (kg)':m.bw?'':'Gewicht (kg)'}</span><span>${m.sec?'Sekunden':'Wiederholungen'}</span><span></span></div>`;
   goals.filter(q=>q.ex===x.id).slice(0,1).forEach(q=>{const st=status(q);h+=`<div class="mut">🎯 Ziel ${kg(q.target)} kg 1RM · ${st.pct} % · ${st.text}</div>`});
   const rows=rowsFor(x),pr=prs(x,rows);
-  rows.forEach((s,i)=>{h+=`<div class="set ${s.done?'done':''} ${pr.has(i)?'pr':''}"><span class="mut">${pr.has(i)?'PR':i+1}</span><input inputmode="decimal" placeholder="${m.bw?'–':'kg'}" ${m.bw?'disabled':''} aria-label="${m.assist?'Hilfe in kg':'Gewicht in kg'}" data-ex="${esc(x.id)}" data-i="${i}" data-f="w" value="${esc(s.w)}"><input inputmode="numeric" placeholder="${g?g.r:m.sec?'Sek.':'Wdh.'}" aria-label="${m.sec?'Sekunden':'Wiederholungen'}" data-ex="${esc(x.id)}" data-i="${i}" data-f="r" value="${esc(s.r)}"><button data-done="${esc(x.id)}" data-i="${i}" class="${s.done?'pri':''}" aria-label="Satz erledigt">✓</button></div>`});
+  rows.forEach((s,i)=>{h+=`<div class="set ${s.done?'done':''} ${pr.has(i)?'pr':''}"><span class="mut">${pr.has(i)?'PR':i+1}</span><input inputmode="decimal" placeholder="${m.bw?'–':'kg'}" ${m.bw?'disabled':''} aria-label="${m.assist?'Hilfe in kg':'Gewicht in kg'}" data-ex="${esc(x.id)}" data-i="${i}" data-f="w" value="${esc(s.w)}"><input inputmode="numeric" placeholder="${g?(g.rs?.[i]??g.r):m.sec?'Sek.':'Wdh.'}" aria-label="${m.sec?'Sekunden':'Wiederholungen'}" data-ex="${esc(x.id)}" data-i="${i}" data-f="r" value="${esc(s.r)}"><button data-done="${esc(x.id)}" data-i="${i}" class="${s.done?'pri':''}" aria-label="Satz erledigt">✓</button></div>`});
   h+=`<div class="row"><button class="grow" data-delset="${esc(x.id)}">− Satz</button><button class="grow" data-addset="${esc(x.id)}">+ Satz</button><button class="grow" data-rest="${esc(x.rest)}">⏱ Pause</button></div></div>`;
  }
  h+=`<button class="pri wide" data-finish ${logsReady?'':'disabled'}>Training speichern</button>`;

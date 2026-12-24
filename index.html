@@ -69,7 +69,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px;ma
 .warn{border-color:#c8930f}.warn>b{color:#f2c14e}.warn p{margin:6px 0}
 .ophead{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px}.opch{display:block;width:100%;text-align:left;margin-top:4px;padding:9px 12px;color:var(--mut)}.opch.on{color:inherit;border-color:var(--acc)}
 .focus{margin:14px 0 6px;padding:10px 12px 8px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}.pvh{margin:18px 0 4px}.flab{display:flex;justify-content:space-between;align-items:baseline}#focuslbl{color:var(--acc);font-weight:600}#focus{width:100%;accent-color:var(--acc);margin:8px 0 2px}.fends{display:flex;justify-content:space-between;font-size:12px}
-.mrow .low{color:#f2c14e}
+.mrow .low{color:#f2c14e}.whint{margin:8px 0 2px;padding:8px 10px;border:1px solid #c8930f;border-radius:10px;color:var(--fg,inherit)}.whint b{color:#f2c14e}
 .mrow.cmp{grid-template-columns:104px 1fr 66px}.mrow .good{color:var(--acc)}
 #timer{position:fixed;left:12px;right:12px;bottom:12px;max-width:496px;margin:auto;display:flex;gap:8px;align-items:center;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:8px 12px}
 #timer[hidden]{display:none}#clock{flex:1;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -173,11 +173,35 @@ function status(g){
 }
 function goalChart(pts,target){
  if(!pts.length)return '<div class="mut">Das Diagramm erscheint, sobald es Daten gibt.</div>';
- const all=pts.map(p=>p.v).concat(target),lo=Math.min(...all),hi=Math.max(...all),pad=Math.max((hi-lo)*.15,2),mn=lo-pad,mx=hi+pad;
+ const all=pts.map(p=>p.v).concat(target??[]),lo=Math.min(...all),hi=Math.max(...all),st=[.5,1,2,2.5,5,10,20,25,50,100].find(x=>Math.max(hi-lo,1)/x<=3)||100,mn=Math.floor((lo-st*.4)/st)*st,mx=Math.ceil((hi+st*.4)/st)*st;
  const Y=v=>130-(v-mn)/(mx-mn)*120,X=i=>pts.length>1?46+i*256/(pts.length-1):174;
- let grid='';for(let i=0;i<4;i++){const v=mn+(mx-mn)*i/3;grid+=`<line x1="36" x2="314" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="30" y="${Y(v)+4}" text-anchor="end" fill="var(--mut)" font-size="11">${Math.round(v)}</text>`}
+ let grid='';for(let v=mn;v<=mx+1e-9;v+=st){grid+=`<line x1="36" x2="314" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="30" y="${Y(v)+4}" text-anchor="end" fill="var(--mut)" font-size="11">${de1(Math.round(v*10)/10)}</text>`}
  const xy=pts.map((p,i)=>[X(i),Y(p.v)]),lbl=p=>new Date(p.t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
- return `<svg viewBox="0 0 320 150" role="img" aria-label="Verlauf zum Ziel">${grid}<line x1="36" x2="314" y1="${Y(target)}" y2="${Y(target)}" stroke="#c8930f" stroke-width="2" stroke-dasharray="6 4"/><text x="314" y="${Y(target)-4}" text-anchor="end" fill="#c8930f" font-size="11" font-weight="700">Ziel ${kg(target)}</text><polyline fill="none" stroke="var(--acc)" stroke-width="3" points="${xy.join(' ')}"/>${xy.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--acc)"/>`).join('')}<text x="${X(0)}" y="146" text-anchor="middle" fill="var(--mut)" font-size="11">${lbl(pts[0])}</text>${pts.length>1?`<text x="${X(pts.length-1)}" y="146" text-anchor="middle" fill="var(--mut)" font-size="11">${lbl(pts.at(-1))}</text>`:''}</svg>`;
+ return `<svg viewBox="0 0 320 150" role="img" aria-label="Verlauf zum Ziel">${grid}${target==null?'':`<line x1="36" x2="314" y1="${Y(target)}" y2="${Y(target)}" stroke="#c8930f" stroke-width="2" stroke-dasharray="6 4"/><text x="314" y="${Y(target)-4}" text-anchor="end" fill="#c8930f" font-size="11" font-weight="700">Ziel ${kg(target)}</text>`}<polyline fill="none" stroke="var(--acc)" stroke-width="3" points="${xy.join(' ')}"/>${xy.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--acc)"/>`).join('')}<text x="${X(0)}" y="146" text-anchor="middle" fill="var(--mut)" font-size="11">${lbl(pts[0])}</text>${pts.length>1?`<text x="${X(pts.length-1)}" y="146" text-anchor="middle" fill="var(--mut)" font-size="11">${lbl(pts.at(-1))}</text>`:''}</svg>`;
+}
+// Gewichtstrend: lineare Regression über die Messungen der letzten 21 Tage (mind. 4 Messungen über mind. 10 Tage).
+// Hinweis, wenn die Abnahme über 1 % oder die Zunahme über 0,5 % des Körpergewichts pro Woche liegt.
+function wTrend(){
+ const now=dts(today()),pts=weights.filter(w=>now-dts(w.d)<=21*864e5);
+ if(pts.length<4||dts(pts.at(-1).d)-dts(pts[0].d)<10*864e5)return null;
+ const xs=pts.map(w=>dts(w.d)/864e5),ys=pts.map(w=>w.kg),mx=xs.reduce((a,b)=>a+b)/xs.length,my=ys.reduce((a,b)=>a+b)/ys.length;
+ const k=xs.reduce((a,x,i)=>a+(x-mx)*(ys[i]-my),0)/xs.reduce((a,x)=>a+(x-mx)**2,0),wk=k*7;
+ return{wk,pct:wk/my*100};
+}
+function vWeight(){
+ let h='<div class="card"><h2>Körpergewicht</h2>';
+ const entry='<div class="row"><input id="wnew" class="grow" inputmode="decimal" placeholder="Gewicht heute (kg)" aria-label="Gewicht heute in kg"><button class="pri" data-wsave>Eintragen</button></div>';
+ if(!weights.length)return h+entry+'<p class="mut">Am besten 2–3× pro Woche morgens unter gleichen Bedingungen wiegen.</p></div>';
+ const f=d=>new Date(dts(d)).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}),last=weights.at(-1),sg=v=>(v>0?'+':v<0?'−':'')+de1(Math.abs(Math.round(v*10)/10));
+ const ref=[...weights].reverse().find(w=>dts(last.d)-dts(w.d)>=28*864e5)||(weights.length>1?weights[0]:null);
+ h+=`<div class="mut">Zuletzt ${kg(last.kg)} kg am ${f(last.d)}${ref?` · ${sg(last.kg-ref.kg)} kg seit ${f(ref.d)}`:''}</div>`;
+ const t=wTrend();
+ if(t){const wk=sg(t.wk)+' kg pro Woche ('+sg(t.pct)+' %)';
+  h+=t.pct<-1?`<div class="whint"><b>Du nimmst gerade schnell ab:</b> ${wk}. Mehr als etwa 1 % des Körpergewichts pro Woche kostet oft Muskeln und Kraft.</div>`
+   :t.pct>.5?`<div class="whint"><b>Du nimmst gerade schnell zu:</b> ${wk}. Mehr als etwa 0,5 % pro Woche landet meist zum größeren Teil als Fett.</div>`
+   :`<div class="mut">Trend der letzten 3 Wochen: ${wk}</div>`}
+ else h+='<div class="mut">Für einen Trend brauche ich mindestens 4 Messungen über 10 Tage.</div>';
+ return h+goalChart(weights.slice(-60).map(w=>({t:dts(w.d),v:w.kg})),null)+entry+'<p class="mut">Am besten 2–3× pro Woche morgens unter gleichen Bedingungen wiegen. Jedes „Eintragen“ zählt, auch bei gleichem Wert.</p></div>';
 }
 function vGoals(){
  const bw=bodyKg();
@@ -483,6 +507,7 @@ function vHist(){
  const xy=pts.map((p,i)=>[X(i),Y(p.v)]);
  let h=vMuscles()+`<div class="card"><h2>${loaded?'Geschätztes 1RM':META[pick]?.sec?'Längstes Halten (Sekunden)':META[pick]?.assist?'Beste Wiederholungen (mit Hilfe)':'Beste Wiederholungen (ohne Zusatzgewicht)'}</h2><select class="wide" id="pick">${[...names].map(([id,n])=>`<option value="${esc(id)}" ${id===pick?'selected':''}>${esc(n)}</option>`).join('')}</select>
  <svg viewBox="0 0 320 162" role="img" aria-label="Verlauf je Training">${grid}<polyline fill="none" stroke="var(--acc)" stroke-width="3" points="${xy.join(' ')}"/>${xy.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--acc)"/>`).join('')}<text x="${xy.at(-1)[0]}" y="${xy.at(-1)[1]-9}" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="700">${kg(pts.at(-1).v)}</text></svg>${pts.length<2?'<div class="mut">Ab dem zweiten Training mit dieser Übung entsteht eine Linie.</div>':''}<div>Zuletzt <b>${kg(pts.at(-1).v)}${unit}</b> · Bestwert <b>${kg(hi)}${unit}</b></div>${loaded?'<div class="mut">Bester Satz je Training, Formel: Gewicht × (1 + Wdh. ÷ 30). Ab etwa 10 Wdh. wird die Schätzung ungenau.</div>':''}</div>`;
+ h+=vWeight();
  h+=`<details class="card arch" data-key="archive" ${opened.has('archive')?'open':''}><summary><b>Vergangene Trainings</b> <span class="mut">(${logs.length})</span></summary>`;
  for(const w of logs){h+=`<div class="hw"><h2>${esc(w.dayName)}</h2><div class="mut">${fmt(w.date)}${w.dur?' · '+w.dur+' min':''}</div>${w.entries.map(e=>`<div><b>${esc(e.name)}</b>${best(e)?' · 1RM ≈ '+kg(best(e))+' kg':''}<br><span class="mut">${e.sets.map(s=>fmtSet(e.exId,s)).join(', ')}</span></div>`).join('')}<div class="row"><button data-dellog="${esc(w.id)}">${armed===w.id?'Wirklich löschen?':'Löschen'}</button></div></div>`}
  return h+'</details>';
@@ -574,6 +599,7 @@ document.addEventListener('click',e=>{
  else if('optclose'in a){opt=null;render()}
  else if('optapply'in a){if(!opt)return render();undo=structuredClone(plan.days);plan.days=applyOps(opt.ops.filter((_,i)=>opt.on.has(i)));opt=null;savePlan(1);note('Pläne optimiert. Mit „Rückgängig“ holst du den alten Stand zurück.');render()}
  else if('optundo'in a){if(!undo)return render();plan.days=undo;undo=null;savePlan(1);note('Alter Stand wiederhergestellt.');render()}
+ else if('wsave'in a){const v=num($('#wnew').value);if(!(v>=20&&v<=400)){note('Bitte gib dein Gewicht in kg ein.');return}addWeight(v);note('Gewicht eingetragen.');render()}
  else if('finish'in a)finish();
  else if('discard'in a){if(arm('discard')){draft=null;LS.set('gym-draft',null);sess=null;saveSess();stopTimer();render()}}
  else if('delex'in a){const d=plan.days[a.d];if(arm(a.d+':'+a.x)){d.ex.splice(a.x,1);savePlan();render()}}

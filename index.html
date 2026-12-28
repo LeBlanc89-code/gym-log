@@ -610,6 +610,12 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('focusin',e=>{const t=e.target;if(t.dataset?.search===undefined||srch.di===+t.dataset.search)return;
  const old=srch.di;srch={di:+t.dataset.search,q:t.value};if(old!==null&&$('#res-'+old))$('#res-'+old).innerHTML='';$('#res-'+t.dataset.search).innerHTML=results(srch.di)});
+// Zahlenfelder: erstes Antippen markiert den Wert, Tippen überschreibt ihn. Weiteres Antippen überlässt den Cursor dem Browser.
+// Nochmal beim click, weil der Browser die Markierung beim Loslassen sonst wieder aufhebt.
+const numField=t=>t.matches?.('input[inputmode=numeric],input[inputmode=decimal],input[data-k=reps]');
+let fresh=null;
+document.addEventListener('focusin',e=>{fresh=null;if(numField(e.target)){fresh=e.target;fresh.select()}});
+document.addEventListener('click',e=>{if(fresh&&e.target===fresh)fresh.select();fresh=null});
 document.addEventListener('input',e=>{
  const t=e.target,a=t.dataset;
  if(a.f){t.classList.remove('err');const d=curDay();ensure(d,d.ex.find(x=>x.id===a.ex))[+a.i][a.f]=t.value;LS.set('gym-draft',draft)}

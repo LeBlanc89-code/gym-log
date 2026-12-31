@@ -530,6 +530,41 @@ function vRecover(d){
  const alt=plan.days.filter(p=>p.id!==d.id&&p.ex.length&&!clashes(p).length);
  return `<div class="card warn"><b>Erholung</b><p>${txt}</p><p class="mut">Dort bringst du heute vermutlich weniger Leistung.${alt.length?' Passt heute besser:':''}</p>${alt.length?`<div class="chips">${alt.map(p=>`<button data-day="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`:''}</div>`;
 }
+// Coach-Bericht: kompakte Zusammenfassung zum Einfügen in einen Claude-Chat (Projekt „Sport App“)
+let coachTxt='';
+function coachReport(){
+ const now=Date.now(),f=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}),sg=v=>(v>0?'+':v<0?'−':'±')+de1(Math.abs(Math.round(v*10)/10)),L=[];
+ const r1=v=>de1(Math.round(v*10)/10),win=logs.filter(w=>now-w.date<42*864e5);
+ // dein eigener Übungsname aus Plan oder Verlauf, sonst der aus der Bibliothek
+ const nm=id=>plan.days.flatMap(d=>d.ex).find(x=>x.id===id)?.name||logs.flatMap(w=>w.entries).find(e=>e.exId===id)?.name||exName(id);
+ L.push('GYM-LOG WOCHENBERICHT · '+new Date(now).toLocaleDateString('de-DE'));
+ L.push('Profil: '+[profile.age&&profile.age+' Jahre',profile.height&&profile.height+' cm',profile.sex==='w'?'weiblich':profile.sex==='m'?'männlich':''].filter(Boolean).join(', '));
+ const lw=weights.at(-1),t=wTrend();
+ L.push('Gewicht: '+(lw?`${kg(lw.kg)} kg am ${f(dts(lw.d))}`:'keine Messung')+(t?` · Trend 3 Wochen: ${sg(t.wk)} kg/Woche (${sg(t.pct)} %)`:' · Trend: zu wenig Messungen'));
+ L.push('Gewichtsmessungen 6 Wochen: '+(weights.filter(w=>now-dts(w.d)<42*864e5).map(w=>f(dts(w.d))+' '+kg(w.kg)).join(', ')||'keine'));
+ L.push('Schwerpunkt: '+FOCUS[focus()+2]);
+ L.push('','PLÄNE (Häufigkeit pro Woche):');
+ plan.days.forEach(d=>L.push(`- ${d.name} ${perWeek(d)}× (ca. ${mins(d)} min): `+d.ex.map(x=>`${x.name} ${num(x.sets)}×${x.reps}`).join(', ')));
+ const rec=logs.filter(w=>now-w.date<14*864e5).slice().reverse();
+ L.push('',`TRAININGS DER LETZTEN 14 TAGE (${rec.length}):`);
+ rec.forEach(w=>L.push(`- ${f(w.date)} ${w.dayName}${w.dur?' ('+w.dur+' min)':''}: `+w.entries.map(e=>`${e.name} ${e.sets.map(q=>fmtSet(e.exId,q)).join(', ')}`).join('; ')));
+ const T=targets()||{},wkSum=o=>tally(logs.filter(w=>w.date>=monday(o)&&w.date<monday(o+1)).flatMap(logItems)).sum,a=wkSum(0),b=wkSum(-1);
+ L.push('','SÄTZE PRO MUSKEL (diese Woche ab Montag / letzte Woche / Soll):');
+ L.push(MUS.map(([k,n])=>`${n} ${r1(a[k]||0)}/${r1(b[k]||0)}/${T[k]?r1(T[k]):'–'}`).join(' · '));
+ L.push('','GESCHÄTZTES 1RM, LETZTE 6 WOCHEN (erste → letzte Einheit):');
+ [...new Set(win.flatMap(w=>w.entries.map(e=>e.exId)))].forEach(id=>{
+  const ses=win.map(w=>({t:w.date,v:Math.max(0,...w.entries.filter(e=>e.exId===id).map(best))})).filter(x=>x.v>0).reverse();if(!ses.length)return;
+  const top=Math.max(...ses.map(x=>x.v)),flat=ses.length>=4&&Math.max(...ses.slice(-3).map(x=>x.v))<=Math.max(...ses.slice(0,-3).map(x=>x.v));
+  L.push(`- ${nm(id)}: ${kg(ses[0].v)} → ${kg(ses.at(-1).v)} kg (Bestwert ${kg(top)}, ${ses.length} ${ses.length===1?'Einheit':'Einheiten'})${flat?' · seit 3 Einheiten kein neuer Bestwert':''}`)});
+ if(goals.length){L.push('','ZIELE:');goals.forEach(g=>L.push(`- ${nm(g.ex)} ${kg(g.target)} kg 1RM${g.date?' bis '+g.date:''} · aktuell ${kg(bestEver(g.ex))} kg`))}
+ L.push('','SELBSTEINSCHÄTZUNG (bitte ergänzen):','Bauchumfang morgens: __ cm','Schlaf (1–5): __','Energie (1–5): __','Schmerzen oder Zipperlein: __','Sonstiges: __');
+ return L.join('\n');
+}
+function vCoach(){
+ return `<div class="card"><h2>Coach-Check-in</h2><p class="mut">Erstellt deinen Wochenbericht für Claude. Einfügen in einen Chat im Projekt „Sport App“ und die Selbsteinschätzung am Ende ergänzen.</p>
+ <div class="row"><button class="pri grow" data-coach>📋 Bericht kopieren</button>${navigator.share?'<button class="grow" data-coachshare>Teilen</button>':''}</div>
+ ${coachTxt?`<p class="mut">Kopieren hat nicht geklappt. Markier den Text und kopier ihn von Hand:</p><textarea class="wide" rows="8" readonly>${esc(coachTxt)}</textarea>`:''}</div>`;
+}
 function vHist(){
  if(!logs.length)return '<p>Noch kein Training gespeichert.</p>';
  const names=new Map();logs.forEach(w=>w.entries.forEach(e=>{if(!names.has(e.exId))names.set(e.exId,e.name)}));
@@ -547,7 +582,7 @@ function vHist(){
  pts.forEach((p,i)=>{if((pts.length-1-i)%every)return;const d=new Date(p.t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
   grid+=`<line x1="${X(i)}" x2="${X(i)}" y1="12" y2="140" stroke="var(--line)" stroke-dasharray="3 3"/><text x="${X(i)}" y="156" text-anchor="middle" fill="var(--mut)" font-size="11">${d}</text>`});
  const xy=pts.map((p,i)=>[X(i),Y(p.v)]);
- let h=vMuscles()+`<div class="card"><h2>${loaded?'Geschätztes 1RM':META[pick]?.sec?'Längstes Halten (Sekunden)':META[pick]?.assist?'Beste Wiederholungen (mit Hilfe)':'Beste Wiederholungen (ohne Zusatzgewicht)'}</h2><select class="wide" id="pick">${[...names].map(([id,n])=>`<option value="${esc(id)}" ${id===pick?'selected':''}>${esc(n)}</option>`).join('')}</select>
+ let h=vCoach()+vMuscles()+`<div class="card"><h2>${loaded?'Geschätztes 1RM':META[pick]?.sec?'Längstes Halten (Sekunden)':META[pick]?.assist?'Beste Wiederholungen (mit Hilfe)':'Beste Wiederholungen (ohne Zusatzgewicht)'}</h2><select class="wide" id="pick">${[...names].map(([id,n])=>`<option value="${esc(id)}" ${id===pick?'selected':''}>${esc(n)}</option>`).join('')}</select>
  <svg viewBox="0 0 320 162" role="img" aria-label="Verlauf je Training">${grid}<polyline fill="none" stroke="var(--acc)" stroke-width="3" points="${xy.join(' ')}"/>${xy.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--acc)"/>`).join('')}<text x="${xy.at(-1)[0]}" y="${xy.at(-1)[1]-9}" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="700">${kg(pts.at(-1).v)}</text></svg>${pts.length<2?'<div class="mut">Ab dem zweiten Training mit dieser Übung entsteht eine Linie.</div>':''}<div>Zuletzt <b>${kg(pts.at(-1).v)}${unit}</b> · Bestwert <b>${kg(hi)}${unit}</b></div>${loaded?'<div class="mut">Bester Satz je Training, Formel: Gewicht × (1 + Wdh. ÷ 30). Ab etwa 10 Wdh. wird die Schätzung ungenau.</div>':''}</div>`;
  h+=vWeight();
  h+=`<details class="card arch" data-key="archive" ${opened.has('archive')?'open':''}><summary><b>Vergangene Trainings</b> <span class="mut">(${logs.length})</span></summary>${logs.length?'<p class="mut">Volumen = bewegtes Gewicht × Wiederholungen. Dein Körpergewicht zählt anteilig mit, z. B. Klimmzüge und Dips 100 %, Liegestütze 64 %.</p>'+(logs.some(needBw)?BWHINT:''):''}`;
@@ -643,6 +678,8 @@ document.addEventListener('click',e=>{
  else if('optapply'in a){if(!opt)return render();undo=structuredClone(plan.days);plan.days=applyOps(opt.ops.filter((_,i)=>opt.on.has(i)));opt=null;savePlan(1);note('Pläne optimiert. Mit „Rückgängig“ holst du den alten Stand zurück.');render()}
  else if('optundo'in a){if(!undo)return render();plan.days=undo;undo=null;savePlan(1);note('Alter Stand wiederhergestellt.');render()}
  else if('wsave'in a){const v=num($('#wnew').value);if(!(v>=20&&v<=400)){note('Bitte gib dein Gewicht in kg ein.');return}addWeight(v);note('Gewicht eingetragen.');render()}
+ else if('coach'in a){const t=coachReport();const fail=()=>{coachTxt=t;render()};try{navigator.clipboard.writeText(t).then(()=>{coachTxt='';note('Bericht kopiert. Jetzt in einen Chat im Projekt „Sport App“ einfügen.')},fail)}catch(e){fail()}}
+ else if('coachshare'in a){navigator.share({title:'Gym-Log Wochenbericht',text:coachReport()}).catch(()=>{})}
  else if('finish'in a)finish();
  else if('closesum'in a){summary=null;render()}
  else if('discard'in a){if(arm('discard')){draft=null;LS.set('gym-draft',null);sess=null;saveSess();stopTimer();render()}}

@@ -393,12 +393,15 @@ function results(di){
 const mchips=()=>`<div class="mchips">${MUS.map(([k,n])=>{const v=newEx.mus[k];return `<button class="mchip ${v===1?'p':v===2?'s':''}" data-mus="${k}" aria-pressed="${!!v}">${n}${v===2?' · halb':''}</button>`}).join('')}</div>`;
 const chooser=()=>`<div class="chooser"><input class="wide" data-nxname value="${esc(newEx.name)}" placeholder="Name der Übung" aria-label="Name der Übung" autocomplete="off">
  <div class="mut">Muskeln antippen: 1× Hauptmuskel, 2× Hilfsmuskel (zählt halb), 3× entfernen.</div>${mchips()}
+ <button class="opch ${newEx.uni?'on':''}" data-nxuni aria-pressed="${!!newEx.uni}">${newEx.uni?'✓':'○'} Einseitig: beide Seiten trage ich als eigene Sätze ein</button>
  <div class="row"><button class="grow" data-nxcancel>Abbrechen</button><button class="pri grow" data-nxsave>${newEx.id?'Speichern':'Anlegen'}</button></div></div>`;
 let wk=0;
 const monday=off=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7+off*7);return d};
 // Zählung für Verlauf, Wochenvorschau und Erholung
-const logItems=w=>w.entries.map(e=>({exId:e.exId,name:e.name,n:e.sets.filter(q=>q.r>0).length}));
-const planItems=(d,f=1)=>d.ex.map(x=>({exId:x.id,name:x.name,n:num(x.sets)*f}));
+// Einseitige eigene Übungen (beide Seiten einzeln eingetragen) zählen für die Muskeln halb, für die Zeit voll
+const uniF=id=>custom[id]?.uni?.5:1;
+const logItems=w=>w.entries.map(e=>({exId:e.exId,name:e.name,n:e.sets.filter(q=>q.r>0).length*uniF(e.exId)}));
+const planItems=(d,f=1)=>d.ex.map(x=>({exId:x.id,name:x.name,n:num(x.sets)*f*uniF(x.id)}));
 function tally(items){
  const sum={},dir={},other=new Map();
  items.forEach(e=>{const n=e.n,m=mapFor(e);if(!n)return;
@@ -454,10 +457,10 @@ const prim=x=>(mapFor({exId:x.id,name:x.name})||'').split('|')[0].split(' ').fil
 const secs=d=>{let t=0,last=0;d.ex.forEach(x=>{const n=num(x.sets);if(n){t+=n*(setDur(x)+num(x.rest))+60;last=num(x.rest)+60}});return t-last};
 const weekSecs=D=>D.reduce((a,d)=>a+perWeek(d)*secs(d),0);
 const fatOf=d=>d.ex.reduce((a,x)=>a+num(x.sets)*fat(x.id),0);
-function effVol(days){const V={};days.forEach(d=>{const f=perWeek(d);if(f)d.ex.forEach(x=>{const m=mapFor({exId:x.id,name:x.name});if(!m)return;const e=eff(num(x.sets)),[p,h='']=m.split('|');
+function effVol(days){const V={};days.forEach(d=>{const f=perWeek(d);if(f)d.ex.forEach(x=>{const m=mapFor({exId:x.id,name:x.name});if(!m)return;const e=eff(num(x.sets)*uniF(x.id)),[p,h='']=m.split('|');
  p.split(' ').filter(Boolean).forEach(k=>V[k]=(V[k]||0)+e*f);h.split(' ').filter(Boolean).forEach(k=>V[k]=(V[k]||0)+e*f/2)})});return V}
 const score=(V,T)=>MUS.reduce((a,[k])=>{const v=V[k]||0,l=lo(T[k]),h=hi(T[k]);return a+(v<l?(l-v)**2:v>h?.5*(v-h)**2:0)},0);
-const musLoad=(d,k)=>d.ex.reduce((a,x)=>a+(prim(x).includes(k)?eff(num(x.sets)):0),0);
+const musLoad=(d,k)=>d.ex.reduce((a,x)=>a+(prim(x).includes(k)?eff(num(x.sets)*uniF(x.id)):0),0);
 function okPlan(d,b){return secs(d)<=b.t+PLUS&&fatOf(d)<=b.f+FPLUS&&MUS.every(([k])=>musLoad(d,k)<=Math.max(MUSCAP,b.m[k]))}
 function freshEx(id){const c=custom[id];return{id,name:c?c.name:exName(id),sets:3,reps:iso(id)?'10–15':'8–12',rest:HEAVY.has(id)?150:iso(id)?60:120,_new:1}}
 function optimize(){
@@ -659,16 +662,17 @@ document.addEventListener('click',e=>{
  else if(a.delgoal){if(arm(a.delgoal)){goals=goals.filter(g=>g.id!==a.delgoal);LS.set('gym-goals',goals);render()}}
  else if(a.wk){wk=Math.min(0,wk+ +a.wk);render()}
  else if(a.pick){const d=plan.days[a.d],c=custom[a.pick];d.ex.push({...E(c?c.name:exName(a.pick),3,'8–12',90),id:a.pick});srch={di:null,q:''};savePlan();render()}
- else if(a.newex!==undefined){const q=srch.q.trim();newEx={di:+a.newex,name:q,mus:musObj(guess(q)),auto:true};srch={di:null,q:''};render();if(!q)document.querySelector('[data-nxname]')?.focus()}
- else if(a.editmus){const c=custom[a.editmus];newEx={di:+a.d,id:a.editmus,name:c.name,mus:musObj(c.mus),auto:false};render()}
+ else if(a.newex!==undefined){const q=srch.q.trim();newEx={di:+a.newex,name:q,mus:musObj(guess(q)),uni:/woodchop|holzhack|einarmig|einbeinig|single/i.test(q),auto:true};srch={di:null,q:''};render();if(!q)document.querySelector('[data-nxname]')?.focus()}
+ else if(a.editmus){const c=custom[a.editmus];newEx={di:+a.d,id:a.editmus,name:c.name,mus:musObj(c.mus),uni:!!c.uni,auto:false};render()}
+ else if('nxuni'in a){newEx.uni=!newEx.uni;render()}
  else if(a.mus){newEx.auto=false;newEx.mus[a.mus]=((newEx.mus[a.mus]||0)+1)%3;if(!newEx.mus[a.mus])delete newEx.mus[a.mus];document.querySelector('.mchips').outerHTML=mchips()}
  else if('nxcancel'in a){newEx=null;render()}
  else if('nxsave'in a){const name=newEx.name.trim(),d=plan.days[newEx.di];
   if(!name){note('Bitte gib einen Namen ein.');return}
   if(!Object.keys(newEx.mus).length){note('Tipp mindestens einen Muskel an.');return}
-  if(newEx.id){custom[newEx.id]={name,mus:musStr(newEx.mus)};plan.days.forEach(p=>p.ex.forEach(x=>{if(x.id===newEx.id)x.name=name}));note('Zuordnung gespeichert.')}
+  if(newEx.id){custom[newEx.id]={name,mus:musStr(newEx.mus),...(newEx.uni?{uni:true}:{})};plan.days.forEach(p=>p.ex.forEach(x=>{if(x.id===newEx.id)x.name=name}));note('Zuordnung gespeichert.')}
   else{const lib=libByName.get(norm(name)),dup=Object.entries(custom).find(([,c])=>norm(c.name)===norm(name));
-   const id=lib||dup?.[0]||uid();if(!lib)custom[id]={name,mus:musStr(newEx.mus)};
+   const id=lib||dup?.[0]||uid();if(!lib)custom[id]={name,mus:musStr(newEx.mus),...(newEx.uni?{uni:true}:{})};
    if(!d.ex.some(x=>x.id===id))d.ex.push({...E(lib?exName(lib):name,3,'8–12',90),id});note(lib||dup?'Die Übung gab es schon, ich habe sie hinzugefügt.':'Übung angelegt.')}
   LS.set('gym-custom',custom);savePlan();newEx=null;render()}
  else if(a.freq!==undefined){const d=plan.days[a.freq];d.perWeek=Math.max(0,Math.min(7,perWeek(d)+ +a.v));opt=null;savePlan(1);render()}
@@ -717,6 +721,7 @@ if(goals.some(g=>g.type!=='kraft')){goals=goals.filter(g=>g.type==='kraft');LS.s
 {let ch=0;plan.days.forEach(d=>['prog','phase','goal','slot','v'].forEach(k=>{if(k in d){delete d[k];ch=1}}));if(ch)savePlan()}
 {const known=new Set(Object.values(LIB).flat().map(([id])=>id));let ch=0;
  plan.days.flatMap(d=>d.ex.map(x=>[x.id,x.name])).concat(logs.flatMap(w=>w.entries.map(e=>[e.exId,e.name]))).forEach(([id,n])=>{if(id&&!known.has(id)&&!custom[id]&&!libByName.has(norm(n))){custom[id]={name:n,mus:guess(n)};ch=1}});
+ Object.values(custom).forEach(c=>{if(c.uni===undefined&&/woodchop|holzhack|einarmig|einbeinig|single/i.test(c.name)){c.uni=true;ch=1}});
  if(ch)LS.set('gym-custom',custom)}
 planReady=logsReady=true;note('');render();
 navigator.storage?.persist?.();

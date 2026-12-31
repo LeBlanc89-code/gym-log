@@ -333,7 +333,8 @@ function vTrain(){
  if(draft)h+=`<div class="row"><button class="grow" data-discard>${armed==='discard'?'Wirklich verwerfen?':'Eingaben verwerfen'}</button></div>`;
  return h;
 }
-const exName=id=>custom[id]?.name||(Object.values(LIB).flat().find(e=>e[0]===id)||[id,id])[1];
+// Dein Name aus den Plänen hat Vorrang, dann eigene Übung, dann Bibliothek
+const exName=id=>plan?.days?.flatMap(d=>d.ex).find(x=>x.id===id)?.name||custom[id]?.name||(Object.values(LIB).flat().find(e=>e[0]===id)||[id,id])[1];
 // gleiche Rechnung wie im Zeitstrahl: 5 min Aufwärmen, Sätze, Pausen
 function mins(d){
  let t=0,last=0;d.ex.forEach(x=>{const n=num(x.sets);if(n){t+=n*(setDur(x)+num(x.rest))+60;last=num(x.rest)+60}});
@@ -711,10 +712,12 @@ document.addEventListener('input',e=>{
  else if(a.search!==undefined){srch={di:+a.search,q:t.value};$('#res-'+a.search).innerHTML=results(+a.search)}
  else if(a.nxname!==undefined){newEx.name=t.value;if(newEx.auto){newEx.mus=musObj(guess(t.value));document.querySelector('.mchips').outerHTML=mchips()}}
  else if(a.dn!==undefined){plan.days[a.dn].name=t.value;savePlan()}
- else if(a.k){plan.days[a.d].ex[a.x][a.k]=a.k==='name'||a.k==='reps'?t.value:a.k==='step'?num(t.value):Math.min(a.k==='sets'?12:999,Math.max(0,Math.round(num(t.value))));savePlan();if(a.k==='sets'&&$('#pv'))$('#pv').innerHTML=previewBars()}
+ else if(a.k){plan.days[a.d].ex[a.x][a.k]=a.k==='name'||a.k==='reps'?t.value:a.k==='step'?num(t.value):Math.min(a.k==='sets'?12:999,Math.max(0,Math.round(num(t.value))));if(a.k==='name'){const id=plan.days[a.d].ex[a.x].id;plan.days.forEach(p=>p.ex.forEach(x=>{if(x.id===id)x.name=t.value}))}savePlan();if(a.k==='sets'&&$('#pv'))$('#pv').innerHTML=previewBars()}
 });
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='pick'){pick=t.value;render()}
+ else if(t.dataset.k==='name'&&t.value.trim()&&!db){const id=plan.days[t.dataset.d].ex[t.dataset.x].id,n=t.value.trim();
+  logs.forEach(w=>w.entries.forEach(e=>{if(e.exId===id)e.name=n}));LS.set('gym-logs',logs);if(custom[id]){custom[id].name=n;LS.set('gym-custom',custom)}}
  else if(t.id==='focus'){plan.focus=+t.value;opt=null;savePlan(1);render()}
 });
 const soft=()=>{if(!document.activeElement?.matches('#view input'))render()};
@@ -726,6 +729,8 @@ if(goals.some(g=>g.type!=='kraft')){goals=goals.filter(g=>g.type==='kraft');LS.s
  plan.days.flatMap(d=>d.ex.map(x=>[x.id,x.name])).concat(logs.flatMap(w=>w.entries.map(e=>[e.exId,e.name]))).forEach(([id,n])=>{if(id&&!known.has(id)&&!custom[id]&&!libByName.has(norm(n))){custom[id]={name:n,mus:guess(n)};ch=1}});
  Object.values(custom).forEach(c=>{if(c.uni===undefined&&/woodchop|holzhack|einarmig|einbeinig|single/i.test(c.name)){c.uni=true;ch=1}});
  if(ch)LS.set('gym-custom',custom)}
+{const all=[...plan.days.flatMap(d=>d.ex.filter(x=>x.id==='ohp').map(x=>x.name)),...logs.flatMap(w=>w.entries.filter(e=>e.exId==='ohp').map(e=>e.name))],lh=all.find(n=>/\bLH\b|langhantel/i.test(n));
+ if(lh&&all.some(n=>n!==lh)&&!db){plan.days.forEach(d=>d.ex.forEach(x=>{if(x.id==='ohp')x.name=lh}));logs.forEach(w=>w.entries.forEach(e=>{if(e.exId==='ohp')e.name=lh}));LS.set('gym-logs',logs);savePlan(1)}}
 planReady=logsReady=true;note('');render();
 navigator.storage?.persist?.();
 const fillProf=()=>['weight','age','height','sex'].forEach(k=>$('#pf-'+k).value=profile[k]??'');

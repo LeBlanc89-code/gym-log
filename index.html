@@ -69,7 +69,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px;ma
 .warn{border-color:#c8930f}.warn>b{color:#f2c14e}.warn p{margin:6px 0}
 .ophead{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px}.opch{display:block;width:100%;text-align:left;margin-top:4px;padding:9px 12px;color:var(--mut)}.opch.on{color:inherit;border-color:var(--acc)}
 .focus{margin:14px 0 6px;padding:10px 12px 8px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}.pvh{margin:18px 0 4px}.flab{display:flex;justify-content:space-between;align-items:baseline}#focuslbl{color:var(--acc);font-weight:600}#focus{width:100%;accent-color:var(--acc);margin:8px 0 2px}.fends{display:flex;justify-content:space-between;font-size:12px}
-.mrow .low{color:#f2c14e}.whint{margin:8px 0 2px;padding:8px 10px;border:1px solid #c8930f;border-radius:10px;color:var(--fg,inherit)}.whint b{color:#f2c14e}
+.mrow .low{color:#f2c14e}.unitog{display:inline-block;margin-top:6px;padding:3px 9px;font-size:12px;color:var(--mut);border-radius:99px}.unitog.on{color:var(--acc);border-color:var(--acc)}.whint{margin:8px 0 2px;padding:8px 10px;border:1px solid #c8930f;border-radius:10px;color:var(--fg,inherit)}.whint b{color:#f2c14e}
 .mrow.cmp{grid-template-columns:104px 1fr 66px}.mrow .good{color:var(--acc)}
 #timer{position:fixed;left:12px;right:12px;bottom:12px;max-width:496px;margin:auto;display:flex;gap:8px;align-items:center;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:8px 12px}
 #timer[hidden]{display:none}#clock{flex:1;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -97,12 +97,12 @@ svg{width:100%;height:auto;margin-top:8px}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const E=(n,s,r,p)=>({id:uid(),name:n,sets:s,reps:r,rest:p});
 const DEF={days:[]};
-const LIB={"Beine": [["squat", "Kniebeugen"], ["hack", "Hackenschmidt / Frontkniebeuge"], ["press", "Beinpresse"], ["bss", "Bulgarian Split Squats"], ["lunge", "Ausfallschritte"], ["rdl", "Rumänisches Kreuzheben"], ["hipt", "Hip Thrust"], ["legc", "Beinbeuger"], ["lege", "Beinstrecker"], ["calf", "Wadenheben stehend"], ["calfs", "Wadenheben sitzend"]], "Brust": [["bench", "Bankdrücken (horizontal)"], ["dbbench", "Bankdrücken KH"], ["incline", "Schrägbankdrücken KH"], ["inclm", "Schrägbankdrücken Maschine / LH"], ["fly", "Cable Flys"], ["pecdeck", "Butterfly Maschine"], ["dips", "Dips"], ["pushup", "Liegestütze"]], "Rücken": [["pullup", "Klimmzüge (vertikal)"], ["pulld", "Latzug (vertikal)"], ["row", "Brustgestütztes Rudern (horizontal)"], ["bbrow", "Langhantelrudern"], ["crow", "Kabelrudern (horizontal)"], ["dbrow", "Einarmiges KH-Rudern"], ["pullover", "Kabel-Pullover"], ["dead", "Kreuzheben"]], "Schultern": [["ohp", "Schulterdrücken KH (vertikal)"], ["bbohp", "Military Press"], ["lat", "Seitheben KH"], ["latc", "Seitheben Kabel"], ["latm", "Seitheben Maschine"], ["face", "Reverse Flys / Face Pulls"]], "Arme": [["curl", "SZ-Curls"], ["hammer", "Hammercurls"], ["icurl", "Schrägbank-Curls"], ["preach", "Preacher Curls"], ["ccurl", "Kabelcurls"], ["tri", "Trizepsdrücken Kabel"], ["ohext", "Überkopf-Trizepsstrecken"], ["skull", "Skullcrushers"], ["cgbp", "Enges Bankdrücken"]], "Körpergewicht": [["apull", "Unterstützte Klimmzüge (Band/Maschine)"], ["neg", "Negative Klimmzüge (3–5 s ablassen)"], ["hang", "Aktives Hängen"], ["ipush", "Liegestütze, Hände auf Tisch"], ["bpush", "Liegestütze, Hände auf Bank"], ["npush", "Negative Liegestütze (3–5 s)"], ["plank", "Plank"], ["bdip", "Bankdips"], ["shold", "Stützhalten"], ["adip", "Unterstützte Dips (Band/Maschine)"], ["ndip", "Negative Dips (3–5 s)"]], "Core": [["crunch", "Kabel-Crunches"], ["legr", "Hängendes Beinheben"], ["abwheel", "Ab Wheel"]]};
+const LIB={"Beine": [["squat", "Kniebeugen"], ["hack", "Hackenschmidt / Frontkniebeuge"], ["press", "Beinpresse"], ["bss", "Bulgarian Split Squats"], ["lunge", "Ausfallschritte"], ["rdl", "Rumänisches Kreuzheben"], ["hipt", "Hip Thrust"], ["legc", "Beinbeuger"], ["lege", "Beinstrecker"], ["calf", "Wadenheben stehend"], ["calf1", "Wadenheben einbeinig"], ["calfs", "Wadenheben sitzend"]], "Brust": [["bench", "Bankdrücken (horizontal)"], ["dbbench", "Bankdrücken KH"], ["incline", "Schrägbankdrücken KH"], ["inclm", "Schrägbankdrücken Maschine / LH"], ["fly", "Cable Flys"], ["pecdeck", "Butterfly Maschine"], ["dips", "Dips"], ["pushup", "Liegestütze"]], "Rücken": [["pullup", "Klimmzüge (vertikal)"], ["pulld", "Latzug (vertikal)"], ["row", "Brustgestütztes Rudern (horizontal)"], ["bbrow", "Langhantelrudern"], ["crow", "Kabelrudern (horizontal)"], ["dbrow", "Einarmiges KH-Rudern"], ["pullover", "Kabel-Pullover"], ["dead", "Kreuzheben"]], "Schultern": [["ohp", "Schulterdrücken KH (vertikal)"], ["bbohp", "Military Press"], ["lat", "Seitheben KH"], ["latc", "Seitheben Kabel"], ["latm", "Seitheben Maschine"], ["face", "Reverse Flys / Face Pulls"]], "Arme": [["curl", "SZ-Curls"], ["hammer", "Hammercurls"], ["icurl", "Schrägbank-Curls"], ["preach", "Preacher Curls"], ["ccurl", "Kabelcurls"], ["tri", "Trizepsdrücken Kabel"], ["ohext", "Überkopf-Trizepsstrecken"], ["skull", "Skullcrushers"], ["cgbp", "Enges Bankdrücken"]], "Körpergewicht": [["apull", "Unterstützte Klimmzüge (Band/Maschine)"], ["neg", "Negative Klimmzüge (3–5 s ablassen)"], ["hang", "Aktives Hängen"], ["ipush", "Liegestütze, Hände auf Tisch"], ["bpush", "Liegestütze, Hände auf Bank"], ["npush", "Negative Liegestütze (3–5 s)"], ["plank", "Plank"], ["bdip", "Bankdips"], ["shold", "Stützhalten"], ["adip", "Unterstützte Dips (Band/Maschine)"], ["ndip", "Negative Dips (3–5 s)"]], "Core": [["crunch", "Kabel-Crunches"], ["legr", "Hängendes Beinheben"], ["abwheel", "Ab Wheel"]]};
 // Körpergewichtsübungen: assist = Gewicht ist Hilfe, sec = Sekunden statt Wdh., neg = langsames Ablassen
 const META={apull:{assist:1},adip:{assist:1},hang:{sec:1,bw:1},plank:{sec:1,bw:1},shold:{sec:1,bw:1},neg:{neg:1,bw:1},npush:{neg:1,bw:1},ndip:{neg:1,bw:1},ipush:{bw:1},bpush:{bw:1},bdip:{bw:1}};
 const fmtSet=(id,q)=>META[id]?.sec?esc(q.r)+' s':META[id]?.bw?esc(q.r)+' Wdh.':META[id]?.assist?esc(q.r)+' Wdh. ('+esc(q.w)+' kg Hilfe)':esc(q.w)+' kg×'+esc(q.r);
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let custom=LS.get('gym-custom')||{},srch={di:null,q:''},newEx=null;
+let uniSet=LS.get('gym-uni')||{},custom=LS.get('gym-custom')||{},srch={di:null,q:''},newEx=null;
 let db=null,plan=structuredClone(DEF),logs=[],planReady=false,logsReady=false,tab='train',day=null,pick=null,armed=null;
 let draft=LS.get('gym-draft')||null;
 const $=s=>document.querySelector(s);
@@ -350,7 +350,7 @@ function vPlan(){
   h+=head(d,'my-'+d.id)+`<input class="wide title" aria-label="Name des Plans" data-dn="${di}" value="${esc(d.name)}">`;
   d.ex.forEach((x,xi)=>{const at=`data-d="${di}" data-x="${xi}"`;
    h+=`<div class="ex"><div class="exhead"><span class="nr">${xi+1}</span><input class="exname" aria-label="Übung" ${at} data-k="name" value="${esc(x.name)}">${custom[x.id]?`<button class="quiet" data-editmus="${esc(x.id)}" data-d="${di}" aria-label="Muskeln zuordnen">💪</button>`:''}<button class="quiet" data-delex ${at} aria-label="Übung löschen">${armed===di+':'+xi?'Löschen?':'✕'}</button></div><div class="nums">`+
-   [['sets','Sätze'],['reps','Wdh.'],['rest','Pause s'],['step','Schritt kg']].map(([k,t])=>`<label>${t}<input inputmode="${k==='reps'?'text':k==='step'?'decimal':'numeric'}" ${at} data-k="${k}" value="${esc(k==='step'?de1(stepFor(x)):x[k])}"></label>`).join('')+'</div></div>';});
+   [['sets','Sätze'],['reps','Wdh.'],['rest','Pause s'],['step','Schritt kg']].map(([k,t])=>`<label>${t}<input inputmode="${k==='reps'?'text':k==='step'?'decimal':'numeric'}" ${at} data-k="${k}" value="${esc(k==='step'?de1(stepFor(x)):x[k])}"></label>`).join('')+`</div><button class="unitog ${isUni(x.id)?'on':''}" data-uni="${esc(x.id)}" aria-pressed="${isUni(x.id)}">${isUni(x.id)?'✓':'○'} Einseitig, pro Seite eingetragen</button></div>`;});
   h+=`${newEx&&newEx.di===di?chooser():`<div class="addex"><input class="wide" data-search="${di}" placeholder="+ Übung hinzufügen …" aria-label="Übung suchen oder anlegen" autocomplete="off" value="${srch.di===di?esc(srch.q):''}"><div class="results" id="res-${di}">${srch.di===di?results(di):''}</div></div>`}<button class="quiet wide" data-delday="${di}">${armed===d.id?'Wirklich aus der Schnellauswahl entfernen?':'Plan entfernen'}</button></details>`;
  });
  return h;
@@ -362,7 +362,7 @@ const best=e=>META[e.exId]?.assist?0:Math.max(0,...e.sets.map(e1rm));
 const kg=v=>v.toLocaleString('de-DE',{maximumFractionDigits:1});
 // Sätze pro Muskel und Woche: Hauptmuskel zählt 1, Hilfsmuskel 0,5 ('Haupt|Hilfs')
 const MUS=[['quads','Quads'],['hams','Hamstrings'],['glutes','Gesäß'],['calves','Waden'],['chest','Brust'],['fdelt','Vord. Schulter'],['sdelt','Seitl. Schulter'],['rdelt','Hint. Schulter'],['lats','Latissimus'],['ub','Oberer Rücken'],['bi','Bizeps'],['tri','Trizeps'],['core','Core']];
-const MAP={squat:'quads glutes|core',hack:'quads|glutes',press:'quads|glutes',bss:'quads glutes|hams',lunge:'quads glutes|hams',rdl:'hams glutes|core',hipt:'glutes|hams',legc:'hams',lege:'quads',calf:'calves',calfs:'calves',
+const MAP={squat:'quads glutes|core',hack:'quads|glutes',press:'quads|glutes',bss:'quads glutes|hams',lunge:'quads glutes|hams',rdl:'hams glutes|core',hipt:'glutes|hams',legc:'hams',lege:'quads',calf:'calves',calf1:'calves',calfs:'calves',
  bench:'chest|fdelt tri',dbbench:'chest|fdelt tri',incline:'chest fdelt|tri',inclm:'chest fdelt|tri',fly:'chest',pecdeck:'chest',dips:'chest tri|fdelt',pushup:'chest|tri fdelt core',
  pullup:'lats|bi ub',pulld:'lats|bi ub',row:'ub lats|bi rdelt',bbrow:'ub lats|bi rdelt',crow:'ub lats|bi rdelt',dbrow:'lats ub|bi',pullover:'lats',dead:'hams glutes|quads ub core',
  ohp:'fdelt|tri sdelt',bbohp:'fdelt|tri sdelt',lat:'sdelt',latc:'sdelt',latm:'sdelt',face:'rdelt|ub',
@@ -399,7 +399,8 @@ let wk=0;
 const monday=off=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7+off*7);return d};
 // Zählung für Verlauf, Wochenvorschau und Erholung
 // Einseitige eigene Übungen (beide Seiten einzeln eingetragen) zählen für die Muskeln halb, für die Zeit voll
-const uniF=id=>custom[id]?.uni?.5:1;
+const UNI_DEF=new Set(['calf1']),isUni=id=>!!(custom[id]?(custom[id].uni??UNI_DEF.has(id)):(uniSet[id]??UNI_DEF.has(id)));
+const uniF=id=>isUni(id)?.5:1;
 const logItems=w=>w.entries.map(e=>({exId:e.exId,name:e.name,n:e.sets.filter(q=>q.r>0).length*uniF(e.exId)}));
 const planItems=(d,f=1)=>d.ex.map(x=>({exId:x.id,name:x.name,n:num(x.sets)*f*uniF(x.id)}));
 function tally(items){
@@ -665,6 +666,7 @@ document.addEventListener('click',e=>{
  else if(a.newex!==undefined){const q=srch.q.trim();newEx={di:+a.newex,name:q,mus:musObj(guess(q)),uni:/woodchop|holzhack|einarmig|einbeinig|single/i.test(q),auto:true};srch={di:null,q:''};render();if(!q)document.querySelector('[data-nxname]')?.focus()}
  else if(a.editmus){const c=custom[a.editmus];newEx={di:+a.d,id:a.editmus,name:c.name,mus:musObj(c.mus),uni:!!c.uni,auto:false};render()}
  else if('nxuni'in a){newEx.uni=!newEx.uni;render()}
+ else if(a.uni){const id=a.uni,on=!isUni(id);if(custom[id]){custom[id].uni=on;LS.set('gym-custom',custom)}else{uniSet[id]=on;LS.set('gym-uni',uniSet)}render()}
  else if(a.mus){newEx.auto=false;newEx.mus[a.mus]=((newEx.mus[a.mus]||0)+1)%3;if(!newEx.mus[a.mus])delete newEx.mus[a.mus];document.querySelector('.mchips').outerHTML=mchips()}
  else if('nxcancel'in a){newEx=null;render()}
  else if('nxsave'in a){const name=newEx.name.trim(),d=plan.days[newEx.di];
@@ -733,7 +735,7 @@ if(sess&&!plan.days.some(d=>d.id===sess.dayId)){sess=null;saveSess()}
 render();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>note('Offline-Modus nicht verfügbar.'));
 function exportData(){
- const u=URL.createObjectURL(new Blob([JSON.stringify({plan,logs,goals,weights,profile,custom})],{type:'application/json'}));
+ const u=URL.createObjectURL(new Blob([JSON.stringify({plan,logs,goals,weights,profile,custom,uni:uniSet})],{type:'application/json'}));
  const l=document.createElement('a');l.href=u;l.download='gym-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
 }
 document.addEventListener('change',async e=>{
@@ -746,7 +748,7 @@ document.addEventListener('change',async e=>{
   LS.set('gym-plans-v2',plan);LS.set('gym-logs',logs);
   if(Array.isArray(d.goals)){goals=d.goals;LS.set('gym-goals',goals)}
   if(Array.isArray(d.weights)){weights=d.weights;LS.set('gym-weights',weights)}
-  if(d.profile){profile=d.profile;LS.set('gym-profile',profile)}if(d.custom&&typeof d.custom==='object'){custom={...custom,...d.custom};LS.set('gym-custom',custom)}draft=null;LS.set('gym-draft',null);note('Backup geladen.');render();
+  if(d.profile){profile=d.profile;LS.set('gym-profile',profile)}if(d.uni&&typeof d.uni==='object'){uniSet={...uniSet,...d.uni};LS.set('gym-uni',uniSet)}if(d.custom&&typeof d.custom==='object'){custom={...custom,...d.custom};LS.set('gym-custom',custom)}draft=null;LS.set('gym-draft',null);note('Backup geladen.');render();
  }catch(err){note('Diese Datei ist kein gültiges Backup.')}
 });
 </script>
